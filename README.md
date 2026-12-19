@@ -7,6 +7,8 @@
 ![输入框预测效果：助手回答结束后，空输入框中淡显一条建议，右侧提示「Tab 填入」](docs/composer-predictions.png)
 
 > **0.4.0 更新**：可在 **设置 → 输入框预测** 中一键启用/关闭，或指定预测使用的模型与推理强度；默认仍跟随当前会话模型。0.4.0 重点补强稳定性：固定模型不可用时会自动回退当前会话模型，只展示正常结束的预测，模型目录单项失败不再拖垮整页，并改进了输入法、重连和重复请求的处理。
+>
+> 公开仓库：[wobushilixi/dsh-composer-ghost-text](https://github.com/wobushilixi/dsh-composer-ghost-text) · 插件市场收录申请：[awesome-dsh-plugin#24622](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24622)
 
 ## 官方功能参考
 

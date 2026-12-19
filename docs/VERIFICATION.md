@@ -108,7 +108,7 @@ node --test test/index.test.mjs
 - 客户端变化：设置页加入“重新加载模型目录”、部分目录失败告警、加载失败态；保存会处理 `unsupported-reasoning-effort` 并在成功后给出明确反馈；切换模型时自动清理不再支持的推理强度。dismiss 对同一 `sessionId + turn` 做发送中/已成功去重，失败后自动重试一次；输入法组合结束但焦点已离开输入框时正确复位 `Tab` 捕获；屏幕阅读器播报使用安全的占位替换，避免建议中的 `$&` 等字符被 `String.replace` 当成替换模式。
 - 自动化：`index.js` / `client.js` 语法检查通过；单元测试 **21 项通过，0 失败，约 1.11 秒**（含新增鉴权、回退次数、截断流测试）。
 - 热重载：重命名并升级代码后，调用 `plugin_manager.set_plugin(target: "include:composer-predictions", enabled: true)`，返回 `changed: false, application: "applied", warnings: []`；目录查询路由已能在宿主注册（未鉴权请求返回 `401`）。这是应用层热重组成功的证据，不等同于完成了新一轮浏览器 UI 验收。
-- 上架准备：包名与 npm 冲突排查后改用 `dsh-composer-ghost-text`（`dsh-composer-predictions` 已被 Stijnus 占用）；`package.json` 升到 `0.4.0`、去掉 `private`，补充 `screenshots.json` 与 `.gitignore`。真正的 GitHub 公开仓库与 `awesome-dsh-plugin` PR 尚未创建：当前环境没有可用的 GitHub 登录凭据（gh 未登录、git 凭据被拒、无 GITHUB_TOKEN），这一步需要用户账号授权。
+- 上架记录（2026-12-19）：包名与 npm 冲突排查后改用 `dsh-composer-ghost-text`（`dsh-composer-predictions` 已被 Stijnus 占用）；`package.json` 升到 `0.4.0`、去掉 `private`，补充 `screenshots.json` 与 `.gitignore`。公开仓库已创建：[wobushilixi/dsh-composer-ghost-text](https://github.com/wobushilixi/dsh-composer-ghost-text)（MIT，topic `dsh-plugin`）；已向 `awesome-dsh-plugin` 提交收录 PR [#24622](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24622)，仅新增 `data/plugins/wobushilixi__dsh-composer-ghost-text.yml`。提交时 PR 为 open、无冲突；CI `check` 在队列中，且市场要求仓库创建满 1 天（2026-12-20 09:01 UTC 后自动复检），最终收录以维护者审核为准。`dsh plugin add github:wobushilixi/dsh-composer-ghost-text` 已在新 profile 中实测安装成功。
 
 ## 已知边界与未覆盖项
 
