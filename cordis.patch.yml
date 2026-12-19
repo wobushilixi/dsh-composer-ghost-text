@@ -1,0 +1,4 @@
+# dsh bundle patch: adds the composer predictions plugin to the profile's layer stack.
+- insert:
+    - id: composer-predictions
+      name: "dsh-composer-ghost-text"

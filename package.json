@@ -1,0 +1,60 @@
+{
+  "name": "dsh-composer-ghost-text",
+  "version": "0.4.0",
+  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt in the empty composer after a reply finishes. Press Tab to fill it into an editable draft, edit or ignore it, and send only when you choose.",
+  "type": "module",
+  "license": "MIT",
+  "author": "wobushilixi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wobushilixi/dsh-composer-ghost-text.git"
+  },
+  "homepage": "https://github.com/wobushilixi/dsh-composer-ghost-text#readme",
+  "bugs": {
+    "url": "https://github.com/wobushilixi/dsh-composer-ghost-text/issues"
+  },
+  "icon": "icon.svg",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "screenshots.json",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "composer",
+    "predictions",
+    "ghost-text"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

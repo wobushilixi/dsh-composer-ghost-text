@@ -1,0 +1,632 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { readFile } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { test } from "node:test";
+
+import {
+  activeRoute,
+  apply,
+  buildTranscript,
+  buildUserPrompt,
+  choosePredictionReasoning,
+  configurePrediction,
+  DISMISS_ROUTE,
+  listPredictionModelOptions,
+  readPredictionSettings,
+  ROUTE,
+  sanitizeSuggestion,
+  SETTINGS_ROUTE,
+  validatePredictionSettingsInput,
+} from "../index.js";
+
+const text = (value) => [{ type: "text", text: value }];
+
+test("buildTranscript keeps the tail and ignores non-text blocks", () => {
+  const messages = [
+    { role: "user", content: text("old user") },
+    { role: "assistant", content: text("old assistant") },
+    { role: "user", content: text("new user") },
+    {
+      role: "assistant",
+      content: [
+        { type: "reasoning", text: "hidden reasoning" },
+        { type: "text", text: "new assistant" },
+        { type: "tool-call", id: "t1", name: "shell", input: "{}" },
+      ],
+    },
+  ];
+  const transcript = buildTranscript(messages);
+  assert.match(transcript, /User:\nold user/);
+  assert.match(transcript, /Assistant:\nnew assistant/);
+  assert.doesNotMatch(transcript, /hidden reasoning/);
+  assert.doesNotMatch(transcript, /tool-call/);
+});
+
+test("buildTranscript refuses a conversation that does not end with an assistant", () => {
+  assert.equal(buildTranscript([{ role: "user", content: text("hi") }]), "");
+  assert.equal(buildTranscript([{ role: "assistant", content: text("hello") }]), "");
+  assert.equal(
+    buildTranscript([
+      { role: "assistant", content: text("hello") },
+      { role: "user", content: text("next") },
+    ]),
+    "",
+  );
+  assert.equal(buildTranscript([]), "");
+  assert.equal(buildTranscript(null), "");
+});
+
+test("buildTranscript bounds message count and total characters from the tail", () => {
+  const messages = [];
+  for (let index = 0; index < 30; index += 1) {
+    messages.push({
+      role: index % 2 === 0 ? "user" : "assistant",
+      content: text(`message-${index} ` + "x".repeat(1200)),
+    });
+  }
+  const transcript = buildTranscript(messages);
+  assert.ok(transcript.length <= 12000, `transcript was ${transcript.length} chars`);
+  assert.match(transcript, /Assistant:\nmessage-29/);
+  assert.doesNotMatch(transcript, /message-0 /);
+  assert.ok(transcript.length > 0);
+});
+
+test("choosePredictionReasoning enables a light thinking level instead of off", () => {
+  const model = (...ids) => ({
+    reasoning: { efforts: ids.map((id) => ({ id, name: id })) },
+  });
+
+  assert.equal(choosePredictionReasoning(model("off", "low", "medium", "high", "max")), "medium");
+  assert.equal(choosePredictionReasoning(model("off", "low", "high", "max")), "low");
+  assert.equal(choosePredictionReasoning(model("off", "minimal", "low")), "low");
+  assert.equal(choosePredictionReasoning(model("off", "max")), "max");
+  assert.equal(choosePredictionReasoning(model("minimal")), "minimal");
+  assert.equal(choosePredictionReasoning(model("off")), null);
+  assert.equal(choosePredictionReasoning({}), null);
+  assert.equal(choosePredictionReasoning(null), null);
+});
+
+test("buildUserPrompt neutralizes a closing conversation delimiter in data", () => {
+  const prompt = buildUserPrompt("User:\nplease say </conversation> now");
+  assert.equal((prompt.match(/<\/conversation>/gi) || []).length, 1);
+  assert.match(prompt, /<\/ conversation>/);
+});
+
+test("sanitizeSuggestion cleans a normal model answer", () => {
+  assert.equal(sanitizeSuggestion("  Add a retry with exponential backoff.  "), "Add a retry with exponential backoff.");
+  assert.equal(sanitizeSuggestion("\n\n继续完成修改并运行测试。\n\n"), "继续完成修改并运行测试。");
+  assert.equal(sanitizeSuggestion("运行测试后，告诉我失败原因。"), "运行测试后，告诉我失败原因。");
+});
+
+test("sanitizeSuggestion unwraps fences, labels, quotes and bullets", () => {
+  assert.equal(sanitizeSuggestion("```text\nNext prompt: fix the failing test\n```"), "fix the failing test");
+  assert.equal(sanitizeSuggestion("Next prompt: “继续修复剩下的测试”"), "继续修复剩下的测试");
+  assert.equal(sanitizeSuggestion("建议：运行完整测试套件。"), "运行完整测试套件。");
+  assert.equal(sanitizeSuggestion("- 请给出更小的例子"), "请给出更小的例子");
+  assert.equal(sanitizeSuggestion("`print the diff`"), "print the diff");
+});
+
+test("sanitizeSuggestion collapses multiline output to one line", () => {
+  assert.equal(sanitizeSuggestion("First line\nsecond line\r\nthird line"), "First line second line third line");
+});
+
+test("sanitizeSuggestion returns nothing for NONE, empty and non-string output", () => {
+  assert.equal(sanitizeSuggestion("NONE"), "");
+  assert.equal(sanitizeSuggestion(" none. "), "");
+  assert.equal(sanitizeSuggestion("   "), "");
+  assert.equal(sanitizeSuggestion(null), "");
+  assert.equal(sanitizeSuggestion(undefined), "");
+});
+
+test("sanitizeSuggestion caps very long output at 120 characters", () => {
+  const suggestion = sanitizeSuggestion("长".repeat(200));
+  assert.equal(Array.from(suggestion).length, 120);
+});
+
+test("manifest exposes the host, client, locales and icon this bundle needs", async () => {
+  const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(manifest.name, "dsh-composer-ghost-text");
+  assert.equal(manifest.type, "module");
+  assert.equal(manifest.exports["."], "./index.js");
+  assert.equal(manifest.exports["./client"], "./client.js");
+  assert.equal(manifest.dsh.bundle.patch, "./cordis.patch.yml");
+  assert.equal(manifest.dsh.client.platform, "web");
+  assert.deepEqual(manifest.dsh.client.inject, [
+    "@deepseek-ai/dsh-client-locale",
+    "@deepseek-ai/dsh-client-ui-conversation",
+  ]);
+  const patch = await readFile(new URL("../cordis.patch.yml", import.meta.url), "utf8");
+  assert.match(patch, /name: "dsh-composer-ghost-text"/);
+  for (const locale of ["en", "zh"]) {
+    const meta = JSON.parse(await readFile(new URL(`../locale/${locale}.json`, import.meta.url), "utf8"));
+    assert.ok(meta.meta.title.length > 0);
+    assert.ok(meta.meta.description.length > 0);
+  }
+  const icon = await readFile(new URL("../icon.svg", import.meta.url), "utf8");
+  assert.match(icon, /^<svg /);
+  assert.match(icon, /viewBox="0 0 36 36"/);
+});
+
+test("client ghost layer stacks above themed composer input surfaces", async () => {
+  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+  // Claude Style gives its input surface position:relative; z-index:2 and an
+  // opaque background. The zero-height overlay anchor lives earlier in the
+  // same stacking context, so the ghost layer must outrank that surface.
+  assert.match(client, /\.dsh-cp-host\{[^}]*position:absolute;z-index:30[^}]*pointer-events:none/);
+  assert.match(
+    client,
+    /\[data-dsh-composer-prediction="visible"\] \[data-composer-placeholder\]\{visibility:hidden!important\}/,
+  );
+});
+
+class FakeResponse extends EventEmitter {
+  constructor() {
+    super();
+    this.statusCode = 200;
+    this.headers = {};
+    this.body = "";
+    this.headersSent = false;
+    this.writableEnded = false;
+    this.destroyed = false;
+  }
+  writeHead(statusCode, headers = {}) {
+    this.statusCode = statusCode;
+    this.headers = headers;
+    this.headersSent = true;
+    return this;
+  }
+  flushHeaders() {
+    this.headersSent = true;
+  }
+  write(chunk) {
+    if (this.writableEnded) return false;
+    this.body += String(chunk);
+    return true;
+  }
+  end(chunk) {
+    if (chunk) this.write(chunk);
+    if (this.writableEnded) return this;
+    this.writableEnded = true;
+    this.emit("close");
+    return this;
+  }
+}
+
+function fakeRequest(method, url, jsonBody) {
+  const req = Readable.from(jsonBody === undefined ? [] : [Buffer.from(jsonBody, "utf8")]);
+  req.method = method;
+  req.url = url;
+  req.headers = jsonBody === undefined ? {} : { "content-type": "application/json" };
+  return req;
+}
+
+function stateEvents(res) {
+  return res.body
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter((message) => message.type === "state");
+}
+
+test("dismiss clears only the matching turn and stops its pending prediction", async () => {
+  const routes = new Map();
+  const listeners = new Map();
+  let prepareCalls = 0;
+  let cleanup = null;
+  const session = {
+    id: "session-test",
+    deriveMessages() {
+      return [];
+    },
+    requestHeader() {
+      return { config: { provider: "fake", model: "fake" } };
+    },
+  };
+  const ctx = {
+    logger: { warn() {} },
+    webServer: {
+      register(route) {
+        routes.set(route.path, route.handler);
+        return () => {};
+      },
+    },
+    connection: { requestRejection: () => undefined },
+    on(event, handler) {
+      listeners.set(event, handler);
+    },
+    effect(fn) {
+      cleanup = fn();
+    },
+    agents: { get: () => ({ status: "idle" }) },
+    sessions: { get: (id) => (id === session.id ? session : undefined) },
+    agentDefaultModel: { currentSelection: () => ({ provider: "fake", model: "fake" }) },
+    llm: {
+      prepareCall() {
+        prepareCalls += 1;
+        return new Promise(() => {});
+      },
+    },
+  };
+  apply(ctx);
+  const sid = session.id;
+  const emitTurnEnd = (turn) => {
+    listeners.get("session/event")({ id: sid }, {
+      type: "turn/end",
+      data: { turn, reason: { kind: "completed" } },
+    });
+  };
+  const postDismiss = async (turn) => {
+    const response = new FakeResponse();
+    const body = JSON.stringify({ sessionId: sid, turn });
+    await routes.get(DISMISS_ROUTE)(fakeRequest("POST", DISMISS_ROUTE, body), response);
+    return { response, json: JSON.parse(response.body) };
+  };
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  try {
+    // One connected composer: pending predictions only start when subscribed.
+    const eventsResponse = new FakeResponse();
+    routes.get(ROUTE)(
+      fakeRequest("GET", `${ROUTE}?sessionId=${encodeURIComponent(sid)}`),
+      eventsResponse,
+    );
+    assert.deepEqual(stateEvents(eventsResponse), [
+      { type: "state", status: "idle", suggestion: null, turn: null },
+    ]);
+
+    emitTurnEnd(1);
+    assert.deepEqual(stateEvents(eventsResponse).at(-1), {
+      type: "state",
+      status: "pending",
+      suggestion: null,
+      turn: 1,
+    });
+    // Dismissing the pending turn cancels its timer; no model call may start.
+    let result = await postDismiss(1);
+    assert.equal(result.response.statusCode, 200);
+    assert.deepEqual(result.json, { ok: true, cleared: true });
+    assert.deepEqual(stateEvents(eventsResponse).at(-1), {
+      type: "state",
+      status: "idle",
+      suggestion: null,
+      turn: null,
+    });
+    await sleep(325);
+    assert.equal(prepareCalls, 0, "a dismissed prediction must not start later");
+
+    // A late dismiss for turn 1 must not clear the pending turn 2.
+    emitTurnEnd(2);
+    const stale = await postDismiss(1);
+    assert.equal(stale.response.statusCode, 200);
+    assert.deepEqual(stale.json, { ok: true, cleared: false });
+    assert.deepEqual(stateEvents(eventsResponse).at(-1), {
+      type: "state",
+      status: "pending",
+      suggestion: null,
+      turn: 2,
+    });
+    assert.equal((await postDismiss(2)).json.cleared, true);
+    await sleep(25);
+    assert.equal(prepareCalls, 0);
+  } finally {
+    cleanup?.();
+  }
+});
+
+test("dismiss validates its method and payload", async () => {
+  const routes = new Map();
+  const ctx = {
+    logger: { warn() {} },
+    webServer: {
+      register(route) {
+        routes.set(route.path, route.handler);
+        return () => {};
+      },
+    },
+    connection: { requestRejection: () => undefined },
+    on() {},
+    effect(fn) {
+      fn();
+    },
+  };
+  apply(ctx);
+  const handler = routes.get(DISMISS_ROUTE);
+
+  let response = new FakeResponse();
+  await handler(fakeRequest("GET", DISMISS_ROUTE), response);
+  assert.equal(response.statusCode, 405);
+
+  response = new FakeResponse();
+  await handler(fakeRequest("POST", DISMISS_ROUTE, JSON.stringify({ sessionId: "", turn: -1 })), response);
+  assert.equal(response.statusCode, 400);
+
+  response = new FakeResponse();
+  await handler(fakeRequest("POST", DISMISS_ROUTE, "not json"), response);
+  assert.equal(response.statusCode, 400);
+});
+
+test("configured route and reasoning override the active conversation defaults", () => {
+  const model = { reasoning: { efforts: [{ id: "off" }, { id: "low" }, { id: "medium" }] } };
+  const ctx = { agentDefaultModel: { currentSelection: () => ({ provider: "default", model: "d" }) } };
+  const session = { requestHeader: () => ({ config: { provider: "header", model: "h" } }) };
+
+  assert.deepEqual(activeRoute(ctx, session, { provider: "", model: "" }), {
+    provider: "header",
+    model: "h",
+  });
+  assert.deepEqual(activeRoute(ctx, session, { provider: "configured", model: "m" }), {
+    provider: "configured",
+    model: "m",
+  });
+  // An explicit offered level wins; an unavailable one falls back to auto.
+  assert.equal(configurePrediction({}, model, "off").reasoningEffort, "off");
+  assert.equal(configurePrediction({}, model, "high").reasoningEffort, "medium");
+  assert.equal(configurePrediction({}, model, "auto").reasoningEffort, "medium");
+  assert.equal(configurePrediction({}, model, "auto").maxTokens, 2048);
+});
+
+test("settings values read volatile config nodes and reject malformed updates", () => {
+  const config = {
+    enabled: { get: () => false },
+    provider: { get: () => "  my-provider  " },
+    model: { get: () => "my-model" },
+    reasoningEffort: { get: () => "high" },
+  };
+  assert.deepEqual(readPredictionSettings(config), {
+    enabled: false,
+    provider: "my-provider",
+    model: "my-model",
+    reasoningEffort: "high",
+  });
+  assert.deepEqual(readPredictionSettings(undefined), {
+    enabled: true,
+    provider: "",
+    model: "",
+    reasoningEffort: "auto",
+  });
+  assert.equal(validatePredictionSettingsInput({ enabled: true, provider: "", model: "m", reasoningEffort: "auto" }), null);
+  assert.equal(validatePredictionSettingsInput({ enabled: true, provider: "p", model: "m", reasoningEffort: "turbo" }), null);
+  assert.deepEqual(
+    validatePredictionSettingsInput({ enabled: true, provider: " p ", model: " m ", reasoningEffort: "high" }),
+    { enabled: true, provider: "p", model: "m", reasoningEffort: "high" },
+  );
+});
+
+test("settings route reads the model catalog and saves volatile config through configEditor", async () => {
+  const routes = new Map();
+  const config = { enabled: true, provider: "", model: "", reasoningEffort: "auto" };
+  const entry = { id: "include:composer-predictions", patchId: "composer-predictions" };
+  const edits = [];
+  const editor = {
+    edit(target, change) {
+      edits.push(target);
+      Object.assign(config, change({ ...config }));
+      return config;
+    },
+  };
+  const ctx = {
+    logger: { warn() {} },
+    webServer: {
+      register(route) {
+        routes.set(route.path, route.handler);
+        return () => {};
+      },
+    },
+    connection: { requestRejection: () => undefined },
+    on() {},
+    effect(fn) {
+      fn();
+    },
+    get(name) {
+      return name === "configEditor" ? editor : undefined;
+    },
+    fiber: { entry },
+    llm: {
+      listProviders: () => [
+        { id: "p1", name: "Provider One" },
+        { id: "offline", name: "Offline Provider" },
+      ],
+      async listModels(provider) {
+        if (provider === "offline") throw new Error("provider unavailable");
+        return [
+          { id: "m1", name: "Model One" },
+          { id: "m2", name: "Model Two" },
+        ];
+      },
+      async resolveModelInfo(provider, model) {
+        if (model === "m2") throw new Error("capabilities unavailable");
+        return { reasoning: { efforts: [{ id: "off", name: "Off" }, { id: "medium", name: "Medium" }, { id: "high", name: "High" }] } };
+      },
+    },
+  };
+  apply(ctx, config);
+  const handler = routes.get(SETTINGS_ROUTE);
+
+  let response = new FakeResponse();
+  await handler(fakeRequest("GET", SETTINGS_ROUTE), response);
+  assert.equal(response.statusCode, 200);
+  let data = JSON.parse(response.body);
+  assert.deepEqual(data.settings, config);
+  assert.deepEqual(
+    data.options.map((option) => [option.provider, option.model, option.efforts.length]),
+    [["p1", "m1", 3], ["p1", "m2", 0]],
+  );
+
+  response = new FakeResponse();
+  const body = JSON.stringify({ enabled: false, provider: "p1", model: "m1", reasoningEffort: "high" });
+  await handler(fakeRequest("POST", SETTINGS_ROUTE, body), response);
+  assert.equal(response.statusCode, 200);
+  data = JSON.parse(response.body);
+  assert.deepEqual(data.settings, { enabled: false, provider: "p1", model: "m1", reasoningEffort: "high" });
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0], entry);
+  assert.deepEqual(config, data.settings);
+
+  response = new FakeResponse();
+  await handler(fakeRequest("POST", SETTINGS_ROUTE, JSON.stringify({ enabled: true, provider: "p1", model: "", reasoningEffort: "auto" })), response);
+  assert.equal(response.statusCode, 400);
+
+  response = new FakeResponse();
+  await handler(fakeRequest("GET", SETTINGS_ROUTE), response);
+  data = JSON.parse(response.body);
+  assert.equal(data.options.some((option) => option.provider === "offline"), false);
+});
+
+test("model catalog failure is isolated per provider", async () => {
+  const ctx = {
+    llm: {
+      listProviders: () => [{ id: "bad", name: "Bad" }, { id: "good", name: "Good" }],
+      listModels(provider) {
+        if (provider === "bad") throw new Error("offline");
+        return Promise.resolve([{ id: "g", name: "Good Model" }]);
+      },
+      resolveModelInfo() {
+        return Promise.reject(new Error("no metadata"));
+      },
+    },
+  };
+  assert.deepEqual(await listPredictionModelOptions(ctx), [
+    { provider: "good", providerName: "Good", model: "g", modelName: "Good Model", efforts: [] },
+  ]);
+});
+
+test("all host HTTP routes require authentication at the web-server boundary", () => {
+  const registrations = [];
+  const ctx = {
+    webServer: {
+      register(route) {
+        registrations.push(route);
+        return () => {};
+      },
+    },
+    on() {},
+    effect(fn) {
+      fn();
+    },
+  };
+  apply(ctx);
+  assert.deepEqual(
+    registrations.map((route) => [route.path, route.kind, route.auth]).sort(),
+    [
+      [DISMISS_ROUTE, "exact", "required"],
+      [ROUTE, "exact", "required"],
+      [SETTINGS_ROUTE, "exact", "required"],
+    ].sort(),
+  );
+});
+
+function predictionHarness({ config, prepareCall }) {
+  const routes = new Map();
+  const listeners = new Map();
+  let cleanup = null;
+  const session = {
+    id: "session-generation",
+    deriveMessages: () => [
+      { role: "user", content: text("do the thing") },
+      { role: "assistant", content: text("done") },
+    ],
+    requestHeader: () => ({ config: { provider: "header", model: "h" } }),
+  };
+  const ctx = {
+    logger: { warn() {} },
+    webServer: {
+      register(route) {
+        routes.set(route.path, route);
+        return () => {};
+      },
+    },
+    on(event, handler) {
+      listeners.set(event, handler);
+    },
+    effect(fn) {
+      cleanup = fn();
+    },
+    agents: { get: () => ({ status: "idle" }) },
+    sessions: { get: (id) => (id === session.id ? session : undefined) },
+    agentDefaultModel: { currentSelection: () => ({ provider: "default", model: "d" }) },
+    llm: { prepareCall },
+  };
+  apply(ctx, config);
+  const eventsResponse = new FakeResponse();
+  routes.get(ROUTE).handler(
+    fakeRequest("GET", `${ROUTE}?sessionId=${encodeURIComponent(session.id)}`),
+    eventsResponse,
+  );
+  return {
+    session,
+    eventsResponse,
+    cleanup: () => cleanup?.(),
+    emitCompleted(turn = 1) {
+      listeners.get("session/event")({ id: session.id }, {
+        type: "turn/end",
+        data: { turn, reason: { kind: "completed" } },
+      });
+    },
+  };
+}
+
+test("a fixed prediction route that cannot be prepared falls back once to the conversation route", async () => {
+  const calls = [];
+  const harness = predictionHarness({
+    config: { enabled: true, provider: "configured", model: "missing", reasoningEffort: "auto" },
+    prepareCall(route) {
+      calls.push(route);
+      if (route.provider === "configured") return Promise.reject(new Error("model not routable"));
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream() {
+          return (async function* () {
+            yield { type: "text-delta", text: "继续实现下一步" };
+            yield { type: "finish", reason: { kind: "stop" } };
+          })();
+        },
+      });
+    },
+  });
+  try {
+    harness.emitCompleted(1);
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if (stateEvents(harness.eventsResponse).some((event) => event.status === "ready")) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.deepEqual(calls, [
+      { provider: "configured", model: "missing" },
+      { provider: "header", model: "h" },
+    ]);
+    assert.deepEqual(stateEvents(harness.eventsResponse).at(-1), {
+      type: "state",
+      status: "ready",
+      suggestion: "继续实现下一步",
+      turn: 1,
+    });
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("a truncated prediction stream never becomes a ghost suggestion", async () => {
+  const harness = predictionHarness({
+    config: { enabled: true, provider: "", model: "", reasoningEffort: "auto" },
+    prepareCall(route) {
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream() {
+          return (async function* () {
+            yield { type: "text-delta", text: "半句被截断的" };
+            yield { type: "finish", reason: { kind: "max-tokens" } };
+          })();
+        },
+      });
+    },
+  });
+  try {
+    harness.emitCompleted(1);
+    await new Promise((resolve) => setTimeout(resolve, 380));
+    const events = stateEvents(harness.eventsResponse);
+    assert.equal(events.some((event) => event.status === "ready"), false);
+    assert.deepEqual(events.at(-1), { type: "state", status: "idle", suggestion: null, turn: null });
+  } finally {
+    harness.cleanup();
+  }
+});

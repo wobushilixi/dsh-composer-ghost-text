@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Composer predictions",
+    "description": "Whispers a likely next prompt into the empty composer after a reply. Press Tab to fill it in, edit freely, and send only when you choose."
+  }
+}
