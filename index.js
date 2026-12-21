@@ -43,6 +43,16 @@ const MAX_SUGGESTION_CHARS = 120;
 const CATALOG_TIMEOUT_MS = 2_500;
 const CATALOG_CACHE_TTL_MS = 60_000;
 const MAX_TRACKED_SESSIONS = 128;
+const CATCH_UP_SCAN_CHUNK = 256;
+const CATCH_UP_SCAN_LIMIT = 4_096;
+// A session switch can open the events stream before the sessions service has
+// loaded the old conversation. Retry briefly while the composer is watching,
+// so catch-up never depends on a second connection happening to arrive later.
+const CATCH_UP_RETRY_DELAYS_MS = [100, 250, 500, 1_000, 1_500, 2_000];
+const CATCH_UP_READ_TIMEOUT_MS = 2_000;
+const MAX_HISTORY_ENTRIES = 50;
+const MAX_HISTORY_CHARS = 2_000;
+const MAX_HISTORY_TOTAL_CHARS = 24_000;
 
 // The Host owns this schema and persists it through the Loader's config editor.
 // Volatile fields can be changed without restarting the plugin.
@@ -138,6 +148,34 @@ function extractText(content) {
 }
 
 /**
+ * Tail-first user messages that can seed offline, in-draft completion.
+ * These are the user's own words only: assistant prose would make a poor
+ * prefix dictionary, and generated reminders or oversized pasted documents
+ * are deliberately skipped. The result is returned in chronological order.
+ */
+export function extractUserHistory(messages, { limit = MAX_HISTORY_ENTRIES } = {}) {
+  if (!Array.isArray(messages) || !Number.isInteger(limit) || limit < 1) return [];
+  const items = [];
+  for (let index = messages.length - 1; index >= 0 && items.length < limit; index -= 1) {
+    const message = messages[index];
+    if (!message || message.role !== "user") continue;
+    const text = extractText(message.content).trim();
+    if (!text || text.length > MAX_HISTORY_CHARS) continue;
+    if (/<system-reminder(?:\s|>)/i.test(text)) continue;
+    items.push(text);
+  }
+  items.reverse();
+  let total = 0;
+  let start = items.length;
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    total += items[index].length;
+    if (total > MAX_HISTORY_TOTAL_CHARS) break;
+    start = index;
+  }
+  return items.slice(start);
+}
+
+/**
  * Tail-first, bounded transcript of user/assistant text. Keeping the newest
  * messages is what matters for predicting the next move; older context is
  * dropped first when the character budget is tight.
@@ -218,6 +256,56 @@ export function sanitizeSuggestion(raw) {
     text = characters.slice(0, MAX_SUGGESTION_CHARS).join("").trimEnd();
   }
   return text;
+}
+
+/**
+ * Find the newest completed turn when a session log ends at a clean boundary.
+ *
+ * DSH only tells live subscribers about `turn/end`; a Composer that opens an
+ * older session later missed that event. Reading the tail of the durable log
+ * lets the Host request the prediction that should have been made at that
+ * boundary. Active turns (a newer `turn/start`), queued user input, and
+ * aborted/truncated turns are deliberately not caught up.
+ */
+export async function findCatchUpTurn(session) {
+  if (!session || typeof session.readEvents !== "function") return null;
+  let end;
+  try {
+    end = Number(session.seq);
+  } catch {
+    return null;
+  }
+  if (!Number.isSafeInteger(end) || end <= 0) return null;
+
+  let to = end;
+  let scanned = 0;
+  while (to > 0 && scanned < CATCH_UP_SCAN_LIMIT) {
+    const width = Math.min(CATCH_UP_SCAN_CHUNK, to, CATCH_UP_SCAN_LIMIT - scanned);
+    const from = to - width;
+    let events;
+    try {
+      events = await session.readEvents(from, to);
+    } catch {
+      return null;
+    }
+    if (!Array.isArray(events)) return null;
+    scanned += width;
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      const event = events[index];
+      if (!event || typeof event.type !== "string") continue;
+      if (event.type === "turn/end") {
+        const turn = event.data?.turn;
+        return event.data?.reason?.kind === "completed" && Number.isInteger(turn) && turn >= 0
+          ? turn
+          : null;
+      }
+      // A newer boundary means the newest turn is still open or already has
+      // user input waiting. There is no clean completed turn to catch up on.
+      if (event.type === "turn/start" || event.type === "user/message") return null;
+    }
+    to = from;
+  }
+  return null;
 }
 
 function readSettingValue(config, key) {
@@ -445,6 +533,11 @@ export function apply(ctx, config) {
   const jobs = new Map();
   /** sessionId -> Set<{ res, heartbeat }> */
   const subscribers = new Map();
+  /** sessionId -> newest turn already predicted or dismissed (survives idle/ready clears). */
+  const handledTurns = new Map();
+  const catchUpChecks = new Set();
+  /** sessionId -> pending retry timer for a catch-up attempt. */
+  const catchUpTimers = new Map();
   let disposed = false;
   let catalogCache = null;
   let catalogInFlight = null;
@@ -506,6 +599,33 @@ export function apply(ctx, config) {
     }
   }
 
+  function historyEvent(sessionId) {
+    const enabled = readPredictionSettings(config).enabled;
+    let items = [];
+    if (enabled) {
+      let session;
+      try {
+        session = ctx.sessions?.get?.(sessionId);
+      } catch {
+        session = undefined;
+      }
+      if (session) {
+        try {
+          items = extractUserHistory(session.deriveMessages?.() ?? []);
+        } catch {
+          items = [];
+        }
+      }
+    }
+    return { type: "history", sessionId, enabled, items };
+  }
+
+  function broadcastHistory(sessionId) {
+    const group = subscribers.get(sessionId);
+    if (!group || group.size === 0) return;
+    broadcast(sessionId, historyEvent(sessionId));
+  }
+
   function setState(sessionId, next) {
     const previous = states.get(sessionId);
     if (
@@ -528,6 +648,7 @@ export function apply(ctx, config) {
           !subscribers.has(oldId)
         ) {
           states.delete(oldId);
+          handledTurns.delete(oldId);
         }
         if (states.size < MAX_TRACKED_SESSIONS) break;
       }
@@ -537,6 +658,7 @@ export function apply(ctx, config) {
   }
 
   function cancelJob(sessionId) {
+    clearCatchUpTimer(sessionId);
     const job = jobs.get(sessionId);
     if (!job) return;
     jobs.delete(sessionId);
@@ -558,6 +680,43 @@ export function apply(ctx, config) {
     for (const sessionId of new Set([...states.keys(), ...jobs.keys()])) {
       cancelJob(sessionId);
       if (states.has(sessionId)) setState(sessionId, { status: "idle", suggestion: null, turn: null });
+    }
+    for (const sessionId of [...catchUpTimers.keys()]) clearCatchUpTimer(sessionId);
+    handledTurns.clear();
+  }
+
+  function clearCatchUpTimer(sessionId) {
+    const timer = catchUpTimers.get(sessionId);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    catchUpTimers.delete(sessionId);
+  }
+
+  function scheduleCatchUp(sessionId, attempt = 0) {
+    if (disposed) return;
+    clearCatchUpTimer(sessionId);
+    const delay = CATCH_UP_RETRY_DELAYS_MS[attempt];
+    if (delay === undefined) return;
+    const timer = setTimeout(() => {
+      if (catchUpTimers.get(sessionId) === timer) catchUpTimers.delete(sessionId);
+      if (!disposed && subscribers.has(sessionId)) void maybeCatchUp(sessionId, attempt);
+    }, delay);
+    timer.unref?.();
+    catchUpTimers.set(sessionId, timer);
+  }
+
+  async function findCatchUpTurnWithin(session) {
+    let timer;
+    try {
+      return await Promise.race([
+        findCatchUpTurn(session),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve(null), CATCH_UP_READ_TIMEOUT_MS);
+          timer.unref?.();
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -608,7 +767,22 @@ export function apply(ctx, config) {
     void generate(sessionId, job, session);
   }
 
+  function schedulePrediction(sessionId, turn) {
+    cancelJob(sessionId);
+    setState(sessionId, { status: "pending", suggestion: null, turn });
+    const job = { stage: "pending", turn, timer: null, controller: null };
+    jobs.set(sessionId, job);
+    job.timer = setTimeout(() => {
+      job.timer = null;
+      if (jobs.get(sessionId) === job) maybeStart(sessionId);
+    }, START_DELAY_MS);
+    job.timer.unref?.();
+  }
+
   async function generate(sessionId, job, session) {
+    // Even a failed or empty prediction counts as an attempt for this turn;
+    // catch-up must not retry it in a loop when the composer reconnects.
+    handledTurns.set(sessionId, job.turn);
     const controller = new AbortController();
     job.controller = controller;
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -716,6 +890,87 @@ export function apply(ctx, config) {
     }
   }
 
+  async function maybeCatchUp(sessionId, attempt = 0) {
+    clearCatchUpTimer(sessionId);
+    if (disposed || catchUpChecks.has(sessionId)) return;
+    if (!readPredictionSettings(config).enabled || jobs.has(sessionId)) return;
+    const current = states.get(sessionId);
+    if (current && current.status !== "idle") return;
+    const group = subscribers.get(sessionId);
+    if (!group || group.size === 0) return;
+
+    let agent;
+    try {
+      agent = ctx.agents?.get?.(sessionId);
+    } catch {
+      agent = undefined;
+    }
+    if (agent && agent.status === "running") {
+      scheduleCatchUp(sessionId, attempt + 1);
+      return;
+    }
+    let session;
+    try {
+      session = ctx.sessions?.get?.(sessionId);
+    } catch {
+      session = undefined;
+    }
+    if (!session || typeof session.readEvents !== "function") {
+      scheduleCatchUp(sessionId, attempt + 1);
+      return;
+    }
+    let seq;
+    try {
+      seq = Number(session.seq);
+    } catch {
+      return;
+    }
+    if (!Number.isSafeInteger(seq) || seq <= 0) {
+      scheduleCatchUp(sessionId, attempt + 1);
+      return;
+    }
+
+    catchUpChecks.add(sessionId);
+    try {
+      const turn = await findCatchUpTurnWithin(session);
+      if (disposed) return;
+      if (turn === null) {
+        scheduleCatchUp(sessionId, attempt + 1);
+        return;
+      }
+
+      // Re-check every reason not to start after the asynchronous log read.
+      // A new turn, a dismissal, or a settings change may have happened while
+      // the snapshot was being materialized.
+      if (jobs.has(sessionId)) return;
+      const latest = states.get(sessionId);
+      if (latest && latest.status !== "idle") return;
+      const liveGroup = subscribers.get(sessionId);
+      if (!liveGroup || liveGroup.size === 0) return;
+      try {
+        if (Number(session.seq) !== seq || ctx.sessions?.get?.(sessionId) !== session) {
+          scheduleCatchUp(sessionId, attempt + 1);
+          return;
+        }
+      } catch {
+        return;
+      }
+      try {
+        agent = ctx.agents?.get?.(sessionId);
+      } catch {
+        agent = undefined;
+      }
+      if (agent && agent.status === "running") {
+        scheduleCatchUp(sessionId, attempt + 1);
+        return;
+      }
+      if (handledTurns.get(sessionId) === turn) return;
+      schedulePrediction(sessionId, turn);
+    } finally {
+      catchUpChecks.delete(sessionId);
+    }
+  }
+
   function handleSessionEvent(session, event) {
     if (disposed || !session || !event) return;
     const sessionId = session.id;
@@ -723,6 +978,7 @@ export function apply(ctx, config) {
     if (event.type === "turn/start" || event.type === "user/message") {
       cancelJob(sessionId);
       setState(sessionId, { status: "idle", suggestion: null, turn: null });
+      if (event.type === "user/message") broadcastHistory(sessionId);
       return;
     }
     if (event.type !== "turn/end") return;
@@ -736,14 +992,7 @@ export function apply(ctx, config) {
       setState(sessionId, { status: "idle", suggestion: null, turn: null });
       return;
     }
-    setState(sessionId, { status: "pending", suggestion: null, turn });
-    const job = { stage: "pending", turn, timer: null, controller: null };
-    jobs.set(sessionId, job);
-    job.timer = setTimeout(() => {
-      job.timer = null;
-      if (jobs.get(sessionId) === job) maybeStart(sessionId);
-    }, START_DELAY_MS);
-    job.timer.unref?.();
+    schedulePrediction(sessionId, turn);
   }
 
   function handleAgentStatus(payload) {
@@ -756,7 +1005,10 @@ export function apply(ctx, config) {
       setState(sessionId, { status: "idle", suggestion: null, turn: null });
       return;
     }
-    if (payload.status === "idle") maybeStart(sessionId);
+    if (payload.status === "idle") {
+      maybeStart(sessionId);
+      scheduleCatchUp(sessionId);
+    }
   }
 
   function handleEvents(req, res) {
@@ -802,7 +1054,10 @@ export function apply(ctx, config) {
         const group = subscribers.get(sessionId);
         if (group) {
           group.delete(sub);
-          if (group.size === 0) subscribers.delete(sessionId);
+          if (group.size === 0) {
+            subscribers.delete(sessionId);
+            clearCatchUpTimer(sessionId);
+          }
         }
       };
       res.on("close", cleanup);
@@ -816,6 +1071,7 @@ export function apply(ctx, config) {
       }
       group.add(sub);
       writeEvent(res, snapshot(sessionId));
+      writeEvent(res, historyEvent(sessionId));
       sub.heartbeat = setInterval(() => {
         if (!writeEvent(res, { type: "ping", at: Date.now() })) cleanup();
       }, HEARTBEAT_MS);
@@ -824,6 +1080,9 @@ export function apply(ctx, config) {
       // A reload may reconnect while a completed turn is still waiting for its
       // prediction (the old page never saw it). Start it now that someone is watching.
       maybeStart(sessionId);
+      // Returning to a session whose completed turn happened before this
+      // Composer connected: catch up from the durable event log.
+      scheduleCatchUp(sessionId);
     } catch (error) {
       logger?.warn?.(
         `[dsh-composer-ghost-text] events route failed: ${
@@ -966,6 +1225,7 @@ export function apply(ctx, config) {
       // (or a pending job from the old settings) behind.
       clearPredictions();
       catalogCache = null;
+      for (const sessionId of [...subscribers.keys()]) broadcastHistory(sessionId);
       res.writeHead(200, {
         "content-type": "application/json; charset=utf-8",
         "cache-control": "no-store",
@@ -1049,6 +1309,7 @@ export function apply(ctx, config) {
       if (state && state.turn === turn && (state.status === "ready" || state.status === "pending")) {
         cancelJob(sessionId);
         setState(sessionId, { status: "idle", suggestion: null, turn: null });
+        handledTurns.set(sessionId, turn);
         cleared = true;
       }
       res.writeHead(200, {
@@ -1121,6 +1382,10 @@ export function apply(ctx, config) {
       }
       subscribers.clear();
       states.clear();
+      handledTurns.clear();
+      catchUpChecks.clear();
+      for (const timer of catchUpTimers.values()) clearTimeout(timer);
+      catchUpTimers.clear();
     };
   }, "dsh-composer-ghost-text: lifecycle");
 }

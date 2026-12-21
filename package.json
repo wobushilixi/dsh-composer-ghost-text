@@ -1,7 +1,7 @@
 {
   "name": "dsh-composer-ghost-text",
-  "version": "0.4.0",
-  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt in the empty composer after a reply finishes. Press Tab to fill it into an editable draft, edit or ignore it, and send only when you choose.",
+  "version": "0.5.0",
+  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt after a reply finishes, and locally complete a message you are retyping from your own history. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent for you.",
   "type": "module",
   "license": "MIT",
   "author": "wobushilixi",
@@ -30,6 +30,7 @@
     "docs",
     "icon.svg",
     "README.md",
+    "THIRD_PARTY_NOTICES.md",
     "screenshots.json",
     "LICENSE"
   ],
@@ -52,6 +53,8 @@
     "deepseek-harness",
     "composer",
     "predictions",
+    "autocomplete",
+    "history",
     "ghost-text"
   ],
   "scripts": {

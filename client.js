@@ -21,12 +21,26 @@ window.__ModuleLoader__.load({
     const STYLE_ID = "dsh-composer-ghost-text-style";
     const CARD_ATTR = "data-dsh-composer-prediction";
     const RECONNECT_STEPS = [1000, 2000, 4000, 8000];
+    const HISTORY_MIN_CHARS = 2;
+    const HISTORY_SUFFIX_WEIGHT_CAP = 60;
+    const EDITOR_FONT_PROPERTIES = [
+      "fontFamily",
+      "fontSize",
+      "fontWeight",
+      "fontStyle",
+      "letterSpacing",
+      "lineHeight",
+      "fontVariationSettings",
+    ];
 
     const MESSAGES = {
       zh: {
         "填入": "填入",
         "建议的下一条消息：{text} 按 Tab 填入，或继续输入忽略。":
           "建议的下一条消息：{text} 按 Tab 填入，或继续输入忽略。",
+        "输入补全：{text} 按 Tab 填入整句，按右方向键逐词填入，或继续输入忽略。":
+          "输入补全：{text} 按 Tab 填入整句，按右方向键逐词填入，或继续输入忽略。",
+        "逐词": "逐词",
         "输入框预测": "输入框预测",
         "预测模型": "预测模型",
         "跟随当前会话模型（默认）": "跟随当前会话模型（默认）",
@@ -54,6 +68,9 @@ window.__ModuleLoader__.load({
         "填入": "Fill",
         "建议的下一条消息：{text} 按 Tab 填入，或继续输入忽略。":
           "Suggested next message: {text} Press Tab to fill it in, or keep typing to ignore.",
+        "输入补全：{text} 按 Tab 填入整句，按右方向键逐词填入，或继续输入忽略。":
+          "Inline completion: {text} Press Tab to accept all of it, or Right Arrow to accept the next word; keep typing to ignore.",
+        "逐词": "Next word",
         "输入框预测": "Composer predictions",
         "预测模型": "Prediction model",
         "跟随当前会话模型（默认）": "Follow the current conversation model (default)",
@@ -211,6 +228,193 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Pick the best previous user message that literally starts with the
+     * current draft. A literal prefix is deliberate: the real editor keeps
+     * showing what was typed, and this overlay only draws the remaining
+     * suffix. Recency wins; repeated phrasing and a longer matched remainder
+     * break ties. Runs locally on every keystroke (no model call, no latency).
+     */
+    function pickHistorySuggestion(history, draft) {
+      if (!Array.isArray(history) || typeof draft !== "string") return "";
+      if (draft.trim() === "" || Array.from(draft).length < HISTORY_MIN_CHARS) return "";
+      const usable = [];
+      const counts = new Map();
+      let maxCount = 0;
+      for (const item of history) {
+        if (typeof item !== "string" || item.length === 0) continue;
+        usable.push(item);
+        const count = (counts.get(item) || 0) + 1;
+        counts.set(item, count);
+        if (count > maxCount) maxCount = count;
+      }
+      let best = "";
+      let bestScore = -Infinity;
+      for (let index = 0; index < usable.length; index += 1) {
+        const item = usable[index];
+        if (item.length <= draft.length || !item.startsWith(draft)) continue;
+        const suffixLength = item.length - draft.length;
+        const recency = (index + 1) / usable.length;
+        const localFrequency = (counts.get(item) || 1) / maxCount;
+        const suffixScore =
+          Math.min(suffixLength, HISTORY_SUFFIX_WEIGHT_CAP) / HISTORY_SUFFIX_WEIGHT_CAP;
+        const score = recency + 0.45 * localFrequency + 0.1 * suffixScore;
+        if (score > bestScore) {
+          bestScore = score;
+          best = item;
+        }
+      }
+      return best;
+    }
+
+    let wordSegmenter;
+    try {
+      const Segmenter = typeof Intl !== "undefined" ? Intl.Segmenter : undefined;
+      wordSegmenter =
+        typeof Segmenter === "function"
+          ? new Segmenter("zh", { granularity: "word" })
+          : undefined;
+    } catch {
+      wordSegmenter = undefined;
+    }
+
+    function charClassOf(character) {
+      if (/\s/.test(character)) return "space";
+      if (/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(character)) return "cjk";
+      if (/[\w]/.test(character)) return "word";
+      return "punct";
+    }
+
+    function nextAcceptChunkFallback(text) {
+      if (text === "") return "";
+      let index = 0;
+      while (index < text.length && charClassOf(text[index]) === "space") index += 1;
+      if (index < text.length) {
+        const kind = charClassOf(text[index]);
+        let run = 0;
+        while (index < text.length && charClassOf(text[index]) === kind) {
+          index += 1;
+          run += 1;
+          if (kind === "cjk" && run >= 2) break;
+        }
+        while (index < text.length && charClassOf(text[index]) === "space") index += 1;
+      }
+      return text.slice(0, Math.max(index, 1));
+    }
+
+    /**
+     * Next word-sized chunk for ArrowRight acceptance. Intl.Segmenter gives
+     * proper Chinese word boundaries; the fallback keeps CJK runs short and
+     * attaches trailing spaces to the word before them. Stateless: each press
+     * derives the chunk from the current ghost suffix, so mid-suggestion edits
+     * can never desynchronise the draft.
+     */
+    function nextAcceptChunk(text) {
+      if (text === "") return "";
+      if (wordSegmenter === undefined) return nextAcceptChunkFallback(text);
+      try {
+        const parts = [...wordSegmenter.segment(text)];
+        let firstWord = 0;
+        while (firstWord < parts.length && !parts[firstWord].isWordLike) firstWord += 1;
+        if (firstWord >= parts.length) return text;
+        let end = firstWord + 1;
+        while (end < parts.length && !parts[end].isWordLike) end += 1;
+        return parts.slice(0, end).map((part) => part.segment).join("");
+      } catch {
+        return nextAcceptChunkFallback(text);
+      }
+    }
+
+    /**
+     * Place an in-draft completion directly after the text already in the
+     * editor. The editor keeps rendering the typed prefix itself; only the
+     * suffix is drawn here, in the remaining width of the last line. Anchoring
+     * to the end of the content (instead of the caret) keeps the ghost stable
+     * while the user moves the caret through the draft.
+     */
+    function measureCaretOverlay(host) {
+      if (!host) return null;
+      const card = host.closest("[data-composer-card]");
+      if (!card) return null;
+      const anchor = host.closest("[data-composer-overlay]") || card;
+      const anchorRect = anchor.getBoundingClientRect();
+      const editor = card.querySelector("[data-composer-input]");
+      if (!editor) return null;
+      const editorRect = editor.getBoundingClientRect();
+      if (editorRect.width <= 0 || editorRect.height <= 0) return null;
+
+      let rect = null;
+      try {
+        // A collapsed range at the end of a contenteditable often returns an
+        // empty rect (or none at all) in Chromium. Measure the last visible
+        // character instead and use its right edge as the insertion point.
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+        let lastText = null;
+        let node = walker.nextNode();
+        while (node) {
+          if (node.nodeValue && node.nodeValue.length > 0) lastText = node;
+          node = walker.nextNode();
+        }
+        if (lastText) {
+          const range = document.createRange();
+          const end = lastText.nodeValue.length;
+          range.setStart(lastText, end - 1);
+          range.setEnd(lastText, end);
+          const rects = range.getClientRects();
+          for (let index = rects.length - 1; index >= 0; index -= 1) {
+            if (rects[index] && rects[index].height > 0) {
+              rect = rects[index];
+              break;
+            }
+          }
+        }
+        if (!rect || rect.height <= 0) {
+          const range = document.createRange();
+          range.selectNodeContents(editor);
+          range.collapse(false);
+          const collapsed = range.getBoundingClientRect();
+          if (collapsed && collapsed.height > 0) rect = collapsed;
+        }
+      } catch {
+        rect = null;
+      }
+      if (!rect || rect.height <= 0) return null;
+      const computed = window.getComputedStyle(editor);
+      const paddingRight = Number.parseFloat(computed.paddingRight) || 0;
+      const width = Math.max(0, editorRect.right - paddingRight - rect.right);
+      if (width <= 0) return null;
+      const lineHeight = Number.parseFloat(computed.lineHeight) || 24;
+      const height = rect.height > 0 ? rect.height : lineHeight;
+      const round = (value) => Math.round(value * 100) / 100;
+      return {
+        left: round(rect.left - anchorRect.left),
+        top: round(rect.top - anchorRect.top),
+        width: round(width),
+        height: round(height),
+      };
+    }
+
+    /**
+     * ArrowRight and Tab accept a completion only while the caret is at the
+     * end of the draft. Elsewhere those keys keep their native caret and focus
+     * behaviour; filling the whole message would otherwise overwrite the
+     * position the user deliberately moved to.
+     */
+    function caretAtEditorEnd(editor) {
+      if (!editor) return false;
+      try {
+        const selection = window.getSelection ? window.getSelection() : null;
+        if (!selection || selection.rangeCount === 0 || !selection.isCollapsed) return false;
+        if (!editor.contains(selection.anchorNode)) return false;
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        range.setStart(selection.anchorNode, selection.anchorOffset);
+        return range.toString().length === 0;
+      } catch {
+        return false;
+      }
+    }
+
+    /**
      * Measure the built-in placeholder so the suggestion lands on exactly the
      * same text origin (font size, hero/docked layout, sidebar width, and
      * zoom are all handled by the browser's own layout).
@@ -280,12 +484,21 @@ window.__ModuleLoader__.load({
 
       const hostRef = useRef({});
       const rootRef = useRef(null);
-      const stateRef = useRef({ visible: false, suggestion: "", turn: null, sessionId: "" });
+      const stateRef = useRef({
+        visible: false,
+        kind: "llm",
+        accept: "",
+        draft: "",
+        turn: null,
+        sessionId: "",
+      });
       const actionsRef = useRef(inputActions);
       actionsRef.current = inputActions;
 
       const [remote, setRemote] = useState({ sid: null, status: "idle", suggestion: null, turn: null });
+      const [historyState, setHistoryState] = useState({ sid: null, enabled: false, items: [] });
       const [dismissedTurn, setDismissedTurn] = useState(null);
+      const [historyDismissedDraft, setHistoryDismissedDraft] = useState(null);
       const [geometry, setGeometry] = useState(null);
       const [styleReady, setStyleReady] = useState(false);
       const sessionIdRef = useRef(sessionId);
@@ -302,7 +515,9 @@ window.__ModuleLoader__.load({
       // session's last snapshot invisible during the one render before this runs.
       useEffect(() => {
         setRemote({ sid: null, status: "idle", suggestion: null, turn: null });
+        setHistoryState({ sid: null, enabled: false, items: [] });
         setDismissedTurn(null);
+        setHistoryDismissedDraft(null);
         setGeometry(null);
         if (!sessionId) return undefined;
 
@@ -310,6 +525,17 @@ window.__ModuleLoader__.load({
         const signal = controller.signal;
         const received = (message) => {
           if (signal.aborted || sessionIdRef.current !== sessionId) return;
+          if (message && message.type === "history") {
+            if (typeof message.sessionId === "string" && message.sessionId !== sessionId) return;
+            setHistoryState({
+              sid: sessionId,
+              enabled: message.enabled !== false,
+              items: Array.isArray(message.items)
+                ? message.items.filter((item) => typeof item === "string" && item.length > 0)
+                : [],
+            });
+            return;
+          }
           if (!message || message.type !== "state") return;
           const turn = typeof message.turn === "number" ? message.turn : null;
           if (
@@ -408,7 +634,7 @@ window.__ModuleLoader__.load({
       }, [draft, attachmentCount, phase, remote.sid, remote.turn, sessionId]);
 
       const ready = remote.sid === sessionId && remote.status === "ready" && typeof remote.suggestion === "string";
-      const visible = Boolean(
+      const llmVisible = Boolean(
         styleReady &&
         ready &&
         draft === "" &&
@@ -416,10 +642,33 @@ window.__ModuleLoader__.load({
         phase === "plain" &&
         dismissedTurn !== remote.turn,
       );
+      const historyCandidate =
+        styleReady &&
+        historyState.sid === sessionId &&
+        historyState.enabled &&
+        attachmentCount === 0 &&
+        phase === "plain" &&
+        draft !== "" &&
+        draft !== historyDismissedDraft
+          ? pickHistorySuggestion(historyState.items, draft)
+          : "";
+      const historyVisible = Boolean(
+        historyCandidate && historyCandidate.length > draft.length,
+      );
+      const ghostKind = historyVisible ? "history" : "llm";
+      const visible = historyVisible || llmVisible;
+      const ghostText = historyVisible
+        ? historyCandidate.slice(draft.length)
+        : llmVisible
+          ? remote.suggestion
+          : "";
+      const acceptText = historyVisible ? historyCandidate : llmVisible ? remote.suggestion : "";
       const shown = Boolean(visible && geometry);
       stateRef.current = {
         visible: shown,
-        suggestion: shown ? remote.suggestion : "",
+        kind: ghostKind,
+        accept: shown ? acceptText : "",
+        draft,
         turn: remote.turn,
         sessionId,
       };
@@ -437,8 +686,21 @@ window.__ModuleLoader__.load({
           return undefined;
         }
         if (!card) return undefined;
+        const editor = card.querySelector("[data-composer-input]");
+        if (ghostKind === "history" && editor) {
+          // Inline completions must sit on exactly the same baseline as the
+          // text the user typed. Copy the editor's resolved typography once
+          // per mode/geometry change; the LLM placeholder path keeps the
+          // inherited styles it was originally measured with.
+          const computed = window.getComputedStyle(editor);
+          for (const property of EDITOR_FONT_PROPERTIES) {
+            host.style[property] = computed[property];
+          }
+        } else {
+          for (const property of EDITOR_FONT_PROPERTIES) host.style[property] = "";
+        }
         const sync = () => {
-          const next = measureOverlay(host);
+          const next = ghostKind === "history" ? measureCaretOverlay(host) : measureOverlay(host);
           setGeometry((previous) => (sameGeometry(previous, next) ? previous : next));
         };
         sync();
@@ -446,7 +708,6 @@ window.__ModuleLoader__.load({
         const observer = typeof ResizeObserver === "function" ? new ResizeObserver(sync) : null;
         if (observer) {
           observer.observe(card);
-          const editor = card.querySelector("[data-composer-input]");
           if (editor) observer.observe(editor);
           const placeholder = card.querySelector("[data-composer-placeholder]");
           if (placeholder) observer.observe(placeholder);
@@ -459,7 +720,17 @@ window.__ModuleLoader__.load({
           window.removeEventListener("resize", sync);
           if (card) card.removeAttribute(CARD_ATTR);
         };
-      }, [visible, sessionId, remote.suggestion, remote.turn, draft, attachmentCount, phase]);
+      }, [
+        visible,
+        ghostKind,
+        sessionId,
+        remote.suggestion,
+        remote.turn,
+        draft,
+        historyCandidate,
+        attachmentCount,
+        phase,
+      ]);
 
       // Tab is the only key that accepts. The capture-phase listener must run
       // before composer/editor shortcuts, and only when this overlay is both
@@ -514,34 +785,85 @@ window.__ModuleLoader__.load({
           if (key === "Escape") {
             if (!editorContext(rootRef.current, event)) return;
             current.visible = false;
+            if (current.kind === "history") setHistoryDismissedDraft(current.draft);
             if (current.turn !== null && current.turn !== undefined) {
               setDismissedTurn(current.turn);
               postDismiss(current.sessionId, current.turn);
             }
             return;
           }
-          if (key !== "Tab") return;
-          if (event.defaultPrevented || event.repeat) return;
-          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-          if (event.isComposing || event.keyCode === 229 || composing) return;
-          if (!editorContext(rootRef.current, event)) return;
-          const text = current.suggestion;
-          if (typeof text !== "string" || text.length === 0) return;
-
-          event.preventDefault();
-          event.stopPropagation();
-          event.stopImmediatePropagation();
-          current.visible = false;
-          if (current.turn !== null && current.turn !== undefined) {
-            setDismissedTurn(current.turn);
-            postDismiss(current.sessionId, current.turn);
+          if (
+            event.defaultPrevented ||
+            event.repeat ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.isComposing ||
+            event.keyCode === 229 ||
+            composing
+          ) {
+            return;
           }
-          try {
-            actionsRef.current?.setDraft?.(text);
-          } catch (error) {
-            if (typeof console !== "undefined" && typeof console.warn === "function") {
-              console.warn("[dsh-composer-ghost-text] could not fill the suggestion:", error);
+
+          if (key === "Tab") {
+            const context = editorContext(rootRef.current, event);
+            if (!context) return;
+            if (current.kind === "history" && !caretAtEditorEnd(context.editor)) return;
+            const text = current.accept;
+            if (typeof text !== "string" || text.length === 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            current.visible = false;
+            if (current.turn !== null && current.turn !== undefined) {
+              setDismissedTurn(current.turn);
+              postDismiss(current.sessionId, current.turn);
             }
+            try {
+              actionsRef.current?.setDraft?.(text);
+            } catch (error) {
+              if (typeof console !== "undefined" && typeof console.warn === "function") {
+                console.warn("[dsh-composer-ghost-text] could not fill the suggestion:", error);
+              }
+            }
+            return;
+          }
+
+          // In-draft history completions can be eaten word by word with
+          // ArrowRight. LLM predictions only appear on an empty composer, so
+          // ArrowRight there keeps its native caret-navigation behaviour.
+          if (key === "ArrowRight" && current.kind === "history") {
+            const context = editorContext(rootRef.current, event);
+            if (!context || !caretAtEditorEnd(context.editor)) return;
+            const base = typeof current.draft === "string" ? current.draft : "";
+            const target = current.accept;
+            if (
+              typeof target !== "string" ||
+              target.length <= base.length ||
+              !target.startsWith(base)
+            ) {
+              return;
+            }
+            const chunk = nextAcceptChunk(target.slice(base.length));
+            if (!chunk) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            const nextDraft = base + chunk;
+            // Keep the ref truthful until React re-renders with the new draft;
+            // a second fast keypress must not advance from the stale prefix.
+            current.draft = nextDraft;
+            current.accept = target;
+            current.visible = nextDraft !== target;
+            try {
+              actionsRef.current?.setDraft?.(nextDraft);
+            } catch (error) {
+              if (typeof console !== "undefined" && typeof console.warn === "function") {
+                console.warn("[dsh-composer-ghost-text] could not fill the next word:", error);
+              }
+            }
+            return;
           }
         };
 
@@ -567,10 +889,14 @@ window.__ModuleLoader__.load({
 
       let screenReaderText = "";
       if (shown) {
-        const template = t("建议的下一条消息：{text} 按 Tab 填入，或继续输入忽略。");
+        const template = t(
+          ghostKind === "history"
+            ? "输入补全：{text} 按 Tab 填入整句，按右方向键逐词填入，或继续输入忽略。"
+            : "建议的下一条消息：{text} 按 Tab 填入，或继续输入忽略。",
+        );
         // A function replacement keeps `$&`, `$'` and similar sequences in a
         // prediction literal instead of letting String.replace expand them.
-        screenReaderText = template.replace("{text}", () => forSpeech(remote.suggestion));
+        screenReaderText = template.replace("{text}", () => forSpeech(acceptText));
       }
 
       return h(
@@ -579,6 +905,7 @@ window.__ModuleLoader__.load({
           ref: rootRef,
           className: "dsh-cp-host",
           "data-visible": shown ? "true" : "false",
+          "data-ghost-kind": ghostKind,
           "data-session-id": sessionId,
           style: hostStyle,
         },
@@ -587,12 +914,18 @@ window.__ModuleLoader__.load({
               h(
                 "div",
                 { key: "ghost", className: "dsh-cp-ghost", "aria-hidden": "true" },
-                h("span", { className: "dsh-cp-text" }, remote.suggestion),
+                h("span", { className: "dsh-cp-text" }, ghostText),
                 h(
                   "span",
                   { className: "dsh-cp-hint" },
                   h("kbd", null, "Tab"),
                   h("span", { className: "dsh-cp-hint-label" }, t("填入")),
+                  ghostKind === "history"
+                    ? [
+                        h("kbd", { key: "word-key" }, "→"),
+                        h("span", { key: "word-label", className: "dsh-cp-hint-label" }, t("逐词")),
+                      ]
+                    : null,
                 ),
               ),
               h(

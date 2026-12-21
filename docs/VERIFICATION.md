@@ -1,8 +1,8 @@
 # 验证记录
 
-- 日期：2026-12-19（含 Claude Style 层叠修复复测、0.2.0 准确度调优、0.3.0 可配置模型与 0.4.0 稳定性补强）
+- 日期：2026-12-19（含 Claude Style 层叠修复复测、0.2.0 准确度调优、0.3.0 可配置模型与 0.4.0 稳定性补强）；2026-12-22 增补 0.5.0（旧会话 catch-up、历史前缀补全与逐词接受）
 - 运行环境：Windows；DeepSeek Harness 0.3.0-rc.4（桌面安装的 DSH 内核）
-- 插件：`dsh-composer-ghost-text@0.4.0`
+- 插件：`dsh-composer-ghost-text@0.5.0`（桌面 profile 链接的本目录已升级为 0.5.0；运行中的桌面进程尚未重启加载新代码，0.5.0 的 E2E 在隔离 profile 完成）
 
 ## 安装状态
 
@@ -26,11 +26,11 @@ node --check client.js
 node --test test/index.test.mjs
 ```
 
-本机 PATH 没有 Node，因此使用 DSH 自带的运行时 Node 可执行文件。结果：
+本机 PATH 没有 Node，因此使用 DSH 自带的 Node 运行时（`resources/runtime/primary-runtime/dependencies/node/bin/node.exe`）。结果：
 
 - `index.js` 语法检查：通过
 - `client.js` 语法检查：通过
-- 单元测试：**21 项通过，0 项失败**（约 1.11 秒）
+- 单元测试：**28 项通过，0 项失败**（约 5.65 秒）
 
 覆盖内容：
 
@@ -43,10 +43,11 @@ node --test test/index.test.mjs
 - dismiss 路由：GET 返回 405；非法 JSON / 非法 `sessionId` / 负数 turn 返回 400；只清除匹配的 `(sessionId, turn)`；已清除的 pending 任务不会继续发起模型调用；已进入 pending 的不匹配 turn 不受旧请求影响。
 - 可配置路由与推理（0.3.0）：`configurePrediction` / `activeRoute` 验证了固定路由、无效覆盖回退当前会话模型、显式推理档与自动档；`readPredictionSettings` / `validatePredictionSettingsInput` 验证了默认值、字段归一与非法设置拒绝；settings 路由测试通过真实 `configEditor.edit` 形状写回配置，并验证了某个 provider 的模型目录失败不会拖垮其他 provider。
 - 稳定性补强（0.4.0）：新增断言验证三个 HTTP 路由都在 `webServer` 注册边界声明鉴权；固定预测路由无法准备时只回退当前会话模型一次（不会无限重试）；预测流被截断（`max-tokens`）时不产生建议；解构目录时的 provider/model 并发查询与失败隔离、显式推理档保存校验、dismiss 竞争与重试去重等逻辑与旧测试共同运行。
+- 0.5.0：`extractUserHistory` 验证只保留近期用户文本、跳过系统提醒和超长消息；`findCatchUpTurn` 验证异步分块倒序扫描找到最新 completed turn；旧会话首次打开只 catch-up 一次且 dismiss 粘滞；ready 后重连只重放不重复调用模型；running agent 延后到 idle；会话尚在加载或事件日志为空时退避重试直到成功或终止。
 
 ## 真实界面端到端验收
 
-方式：通过真实浏览器打开隔离实例的 DSH Web UI，用真实模型（测试中使用 DeepSeek-V4.1-Flash）在标准主题下进行了 6 轮对话，并在浏览器里直接按 `Tab`、`Shift+Tab`、`Esc`、输入内容、切换会话。发现 Claude Style 层叠问题后，又在启用 `dsh-claude-style@0.23.4` 的隔离实例中额外进行了 2 轮对话；0.3.0 的设置页与配置后预测也在启用 `dsh-claude-style@0.23.4` 的隔离实例中单独验收。涉及建议可见性、草稿内容、placeholder、网络请求与 DOM 的断言均在页面内读取。**以下 E2E 证据来自 0.1.0–0.3.0；0.4.0 的改动以单元测试、语法检查与宿主热重载验证为主，未重跑整轮浏览器矩阵。**
+方式：通过真实浏览器打开隔离实例的 DSH Web UI，用真实模型（测试中使用 DeepSeek-V4.1-Flash）在标准主题下进行了 6 轮对话，并在浏览器里直接按 `Tab`、`Shift+Tab`、`Esc`、输入内容、切换会话。发现 Claude Style 层叠问题后，又在启用 `dsh-claude-style@0.23.4` 的隔离实例中额外进行了 2 轮对话；0.3.0 的设置页与配置后预测也在启用 `dsh-claude-style@0.23.4` 的隔离实例中单独验收。涉及建议可见性、草稿内容、placeholder、网络请求与 DOM 的断言均在页面内读取。**0.1.0–0.3.0 的 E2E 证据见下文；0.4.0 的改动以单元测试、语法检查与宿主热重载验证为主，未重跑整轮浏览器矩阵；0.5.0 在清理掉调试日志的干净构建上重新做了真实页面 E2E，见“旧会话 catch-up 与历史前缀补全（0.5.0）”。**
 
 ### 通过的项目
 
@@ -110,6 +111,19 @@ node --test test/index.test.mjs
 - 热重载：重命名并升级代码后，调用 `plugin_manager.set_plugin(target: "include:composer-predictions", enabled: true)`，返回 `changed: false, application: "applied", warnings: []`；目录查询路由已能在宿主注册（未鉴权请求返回 `401`）。这是应用层热重组成功的证据，不等同于完成了新一轮浏览器 UI 验收。
 - 上架记录（2026-12-19）：包名与 npm 冲突排查后改用 `dsh-composer-ghost-text`（`dsh-composer-predictions` 已被 Stijnus 占用）；`package.json` 升到 `0.4.0`、去掉 `private`，补充 `screenshots.json` 与 `.gitignore`。公开仓库已创建：[wobushilixi/dsh-composer-ghost-text](https://github.com/wobushilixi/dsh-composer-ghost-text)（MIT，topic `dsh-plugin`）；已向 `awesome-dsh-plugin` 提交收录 PR [#24622](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24622)，仅新增 `data/plugins/wobushilixi__dsh-composer-ghost-text.yml`。提交时 PR 为 open、无冲突；CI `check` 在队列中，且市场要求仓库创建满 1 天（2026-12-20 09:01 UTC 后自动复检），最终收录以维护者审核为准。`dsh plugin add github:wobushilixi/dsh-composer-ghost-text` 已在新 profile 中实测安装成功。
 
+### 旧会话 catch-up 与历史前缀补全（0.5.0）
+
+- 触发：用户指出 Codex 在同一工作区的旧会话里也会出现待输入提示，要求研究并实现；随后提供 [dsh-suggest-ghost](https://github.com/dsh-plugin-collection/dsh-suggest-ghost)，要求学习并融合到本插件。官方帮助页仍只描述基于当前线程的预测；参考项目与 Codex 配置线索对应的行为是“每个会话各自缓存/补发”，不是跨会话共享上下文。
+- Host：新增 `findCatchUpTurn`（异步分块倒序读取 `session.readEvents`，确认尾部是 completed turn 且其后没有更新的 turn/start 或 user/message）、`scheduleCatchUp` / `maybeCatchUp`（SSE 订阅和 agent idle 时触发）、`handledTurns`、2 秒读取上限与 100 / 250 / 500 / 1,000 / 1,500 / 2,000ms 退避重试；只在有订阅者且 agent 空闲时调用模型。新增 `extractUserHistory` 与 SSE `history` 消息（当前会话最近 50 条用户文本，单条 2,000、总计 24,000 字符，跳过系统提醒）。旧会话补发和实时预测共用同一 `schedulePrediction` / `generate` 流程。
+- Client：新增纯本地历史前缀匹配、`Tab` 整句接受、`→` 逐词接受（`Intl.Segmenter("zh", { granularity: "word" })` + 回退）、光标不在末尾时不接管；LLM 建议与历史补全分别显示不同提示（`Tab 填入` / `Tab 填入 → 逐词`）。历史补全定位使用编辑器最后一个非空文本节点末字符的 rect；LLM 建议继续用 placeholder 几何。
+- 路线选择：先尝试把参考项目整套重命名后作为候选（完整 fork），其 LLM 建议与历史补全在 rc.4 可运行，但“停顿后的行内 LLM 续写”在原始参考与重命名候选里都未被宿主消费（`_ops` complete 请求留在 settings row），暂停续写依赖的宿主设置事件在 rc.4 未生效；完整 fork 还会引入大量未验证配置和重复收录风险。最终未 fork，保留本插件轻量实现、PR #24622 与包身份，只移植并重写历史匹配 / 逐词接受等能力，其他参考功能（行内停顿续写、跨会话历史、热词排行等）未纳入。
+- 真实浏览器 E2E（隔离 profile，DSH 0.3.0-rc.4，DeepSeek-V4.1-Flash，临时测试会话只用于验证，未改桌面设置）：
+  - 冷启动旧会话：加载当前会话 568 后 3.16s 出现 LLM 建议“用 Python 举个例子。”；直接点击已完成旧会话 59d，2.11s 出现“用Python写个阶乘的递归例子”；点击 872，2.36s 出现“举个代码例子说明一下”；切回已 ready 的 568 时 0.27s 直接重放旧建议。打开旧会话没有自动发送 / 新增消息。
+  - 历史前缀：草稿“请只用一句”时本地淡显“话回答：什么是递归？”并提示 `Tab 填入 → 逐词`；`Tab` 填入完整句、overlay 隐藏、未发送；清空后重输前缀可再次出现；`→` 依次为“请只用一句话”+“回答：什么是递归？”→“请只用一句话回答：”+“什么是递归？”。光标移到草稿中间时 `→` 只移光标、草稿不变；中间位置按 `Tab` 时草稿不变、焦点正常移到下一个按钮。截图见 [history-prefix-completion.png](history-prefix-completion.png)。
+  - 修复的几何问题：首次实测发现历史补全逻辑命中但 overlay 不显示，原因是末尾 collapsed Range 在 Chromium contenteditable 返回空 rect；改为测最后非空文本节点的末字符 rect 后，以上 E2E 全部通过。
+  - 调试期观察到：首次连上刚恢复 / 切换的旧会话时 catch-up 有时未立即出现；加入读取上限与退避重试并清理调试日志后，在干净构建上重复多次冷切换，2–3 秒内均出现。早期一次失败未保留可复现条件，因此重试与超时是防御性兜底，不宣称完全消除该根因。
+- 自动化：`node --check index.js`、`node --check client.js` 通过；`node --test test/index.test.mjs` **28 项通过，0 项失败**（约 5.65 秒）。浏览器验收覆盖标准主题、单会话；Claude Style 与深色主题未在 0.5.0 重跑，沿用 0.4.0 之前的兼容性证据。
+
 ## 已知边界与未覆盖项
 
 - 本次 E2E 的窗口为 1430×789：标准主题 6 轮、Claude Style 浅色主题 2 轮。用户实际使用的深色桌面主题中已确认问题现象并据 Claude Style 样式完成修复，但修复后的深色界面没有逐项截图验收；其他缩放、窄窗口与更多主题依赖同一套 placeholder 几何及 `--dsw-alias-*` 变量，同样未逐项覆盖。
@@ -118,4 +132,6 @@ node --test test/index.test.mjs
 - 测试模型是 DeepSeek 账号下的 DeepSeek-V4.1-Flash；其他 provider / model 的路由兼容性未单独验证。0.3.0 的模型下拉来自当前 DSH 配置的 provider/model 目录；0.4.0 起固定模型如果在保存后变得不可用，预测会先回退当前会话模型一次，仍不可用就保持安静；模型目录里部分 provider 失败时，其余选项仍可选。选择“自动”推理时优先 `medium → low → high → max`；若拿不到路由或模型没有返回可用文本，则这一轮保持安静。
 - 仅支持桌面 / 电脑网页版键盘操作；没有实现触屏“空格接受”。
 - 预测是每轮最多一次的后台辅助调用，会把最近一段纯文本发给当前模型提供方，可能产生额外 token 消耗，也不保证每轮都有建议。
-- 建议只保存在宿主内存中，不写入会话记录；重启宿主后旧建议消失属于预期行为。
+- LLM 建议、`handledTurns` 与 catch-up 缓存只保存在宿主内存中，不写入会话记录；重启宿主后旧建议文本消失，但打开旧的 completed 会话时可能为同一 turn 再生成一次建议（“已处理”状态未持久化）。历史补全只来自当前会话的用户消息，不是模型预测。
+- 0.5.0 未纳入参考项目中的行内停顿续写、跨会话历史、热词排行、可自定义键位等功能；当前 `Tab`、`→` 为固定键位，历史匹配为字面且区分大小写的前缀匹配；关闭“启用输入框预测”会同时停用 LLM 预测和历史补全。
+- 旧会话 catch-up 依赖宿主 `session.readEvents` 与当前 DSH 日志格式；不读取其他会话、不跨工作区共享内容。模型 / 服务不可达时静默跳过。

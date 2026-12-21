@@ -12,6 +12,8 @@ import {
   choosePredictionReasoning,
   configurePrediction,
   DISMISS_ROUTE,
+  extractUserHistory,
+  findCatchUpTurn,
   listPredictionModelOptions,
   readPredictionSettings,
   ROUTE,
@@ -21,6 +23,22 @@ import {
 } from "../index.js";
 
 const text = (value) => [{ type: "text", text: value }];
+
+test("extractUserHistory keeps recent user text and skips reminders and oversized messages", () => {
+  const long = "x".repeat(2001);
+  const messages = [
+    { role: "user", content: text("first") },
+    { role: "assistant", content: text("assistant prose must not become a prefix dictionary") },
+    { role: "user", content: [{ type: "text", text: "  second  " }] },
+    { role: "user", content: text("<system-reminder>internal</system-reminder>") },
+    { role: "user", content: text(long) },
+    { role: "user", content: text("third") },
+  ];
+  assert.deepEqual(extractUserHistory(messages), ["first", "second", "third"]);
+  assert.deepEqual(extractUserHistory(messages, { limit: 2 }), ["second", "third"]);
+  assert.deepEqual(extractUserHistory(null), []);
+  assert.deepEqual(extractUserHistory(messages, { limit: 0 }), []);
+});
 
 test("buildTranscript keeps the tail and ignores non-text blocks", () => {
   const messages = [
@@ -516,10 +534,11 @@ test("all host HTTP routes require authentication at the web-server boundary", (
   );
 });
 
-function predictionHarness({ config, prepareCall }) {
+function predictionHarness({ config, prepareCall, history, agentState, sessionInitiallyMissing = false }) {
   const routes = new Map();
   const listeners = new Map();
   let cleanup = null;
+  let sessionVisible = !sessionInitiallyMissing;
   const session = {
     id: "session-generation",
     deriveMessages: () => [
@@ -528,6 +547,11 @@ function predictionHarness({ config, prepareCall }) {
     ],
     requestHeader: () => ({ config: { provider: "header", model: "h" } }),
   };
+  if (Array.isArray(history)) {
+    Object.defineProperty(session, "seq", { get: () => history.length });
+    session.readEvents = async (from, to) => history.slice(from, to);
+  }
+  const agent = agentState ?? { status: "idle" };
   const ctx = {
     logger: { warn() {} },
     webServer: {
@@ -542,8 +566,8 @@ function predictionHarness({ config, prepareCall }) {
     effect(fn) {
       cleanup = fn();
     },
-    agents: { get: () => ({ status: "idle" }) },
-    sessions: { get: (id) => (id === session.id ? session : undefined) },
+    agents: { get: () => agent },
+    sessions: { get: (id) => (sessionVisible && id === session.id ? session : undefined) },
     agentDefaultModel: { currentSelection: () => ({ provider: "default", model: "d" }) },
     llm: { prepareCall },
   };
@@ -557,11 +581,34 @@ function predictionHarness({ config, prepareCall }) {
     session,
     eventsResponse,
     cleanup: () => cleanup?.(),
+    openEvents() {
+      const response = new FakeResponse();
+      routes.get(ROUTE).handler(
+        fakeRequest("GET", `${ROUTE}?sessionId=${encodeURIComponent(session.id)}`),
+        response,
+      );
+      return response;
+    },
+    async dismiss(turn) {
+      const response = new FakeResponse();
+      const body = JSON.stringify({ sessionId: session.id, turn });
+      await routes.get(DISMISS_ROUTE).handler(fakeRequest("POST", DISMISS_ROUTE, body), response);
+      return JSON.parse(response.body);
+    },
     emitCompleted(turn = 1) {
       listeners.get("session/event")({ id: session.id }, {
         type: "turn/end",
         data: { turn, reason: { kind: "completed" } },
       });
+    },
+    emitAgentStatus(status) {
+      listeners.get("agent/status")({
+        status,
+        agent: { id: session.id, session: { id: session.id } },
+      });
+    },
+    showSession() {
+      sessionVisible = true;
     },
   };
 }
@@ -626,6 +673,216 @@ test("a truncated prediction stream never becomes a ghost suggestion", async () 
     const events = stateEvents(harness.eventsResponse);
     assert.equal(events.some((event) => event.status === "ready"), false);
     assert.deepEqual(events.at(-1), { type: "state", status: "idle", suggestion: null, turn: null });
+  } finally {
+    harness.cleanup();
+  }
+});
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(predicate, timeoutMs = 1_500) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (predicate()) return;
+    await sleep(20);
+  }
+  assert.fail("timed out waiting for prediction state");
+}
+
+function catchUpHistory() {
+  return [
+    { type: "turn/start", data: { turn: 1 } },
+    { type: "turn/end", data: { turn: 1, reason: { kind: "completed" } } },
+    { type: "session/title", data: { title: "older conversation" } },
+  ];
+}
+
+function catchUpHarness({ history = catchUpHistory(), agentState, initiallyMissing = false } = {}) {
+  const calls = [];
+  const harness = predictionHarness({
+    config: { enabled: true, provider: "", model: "", reasoningEffort: "auto" },
+    history,
+    agentState,
+    sessionInitiallyMissing: initiallyMissing,
+    prepareCall(route) {
+      calls.push(route);
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream() {
+          return (async function* () {
+            yield { type: "text-delta", text: "继续下一步" };
+            yield { type: "finish", reason: { kind: "stop" } };
+          })();
+        },
+      });
+    },
+  });
+  return { harness, calls };
+}
+
+test("findCatchUpTurn finds the newest completed turn through an async chunked history", async () => {
+  const events = [
+    { type: "turn/start", data: { turn: 1 } },
+    { type: "turn/end", data: { turn: 1, reason: { kind: "completed" } } },
+    { type: "turn/start", data: { turn: 2 } },
+    { type: "turn/end", data: { turn: 2, reason: { kind: "completed" } } },
+    ...Array.from({ length: 600 }, (_, index) => ({ type: "session/usage", data: { index } })),
+  ];
+  let reads = 0;
+  const session = {
+    get seq() {
+      return events.length;
+    },
+    async readEvents(from, to) {
+      reads += 1;
+      return events.slice(from, to);
+    },
+  };
+  assert.equal(await findCatchUpTurn(session), 2);
+  assert.ok(reads >= 3, `expected a chunked tail scan, got ${reads} read(s)`);
+  assert.equal(await findCatchUpTurn({ seq: 0, readEvents: async () => [] }), null);
+  assert.equal(await findCatchUpTurn({ seq: 1 }), null);
+  assert.equal(
+    await findCatchUpTurn({
+      get seq() {
+        throw new Error("closed");
+      },
+      readEvents: async () => [],
+    }),
+    null,
+  );
+  assert.equal(
+    await findCatchUpTurn({
+      seq: 1,
+      readEvents: async () => {
+        throw new Error("closed");
+      },
+    }),
+    null,
+  );
+
+  events.push({ type: "turn/start", data: { turn: 3 } });
+  assert.equal(await findCatchUpTurn(session), null);
+  events.push({ type: "turn/end", data: { turn: 3, reason: { kind: "aborted" } } });
+  assert.equal(await findCatchUpTurn(session), null);
+  events.push({ type: "user/message", data: { message: "queued" } });
+  assert.equal(await findCatchUpTurn(session), null);
+});
+
+test("opening an older completed session catches up once and dismissal stays sticky", async () => {
+  const { harness, calls } = catchUpHarness();
+  try {
+    await waitFor(() => stateEvents(harness.eventsResponse).some((event) => event.status === "ready"));
+    assert.equal(calls.length, 1);
+    assert.deepEqual(stateEvents(harness.eventsResponse).at(-1), {
+      type: "state",
+      status: "ready",
+      suggestion: "继续下一步",
+      turn: 1,
+    });
+
+    assert.deepEqual(await harness.dismiss(1), { ok: true, cleared: true });
+    harness.eventsResponse.end();
+    const reopened = harness.openEvents();
+    assert.deepEqual(stateEvents(reopened)[0], {
+      type: "state",
+      status: "idle",
+      suggestion: null,
+      turn: null,
+    });
+    await sleep(360);
+    assert.equal(calls.length, 1, "a dismissed old turn must stay dismissed");
+    assert.equal(stateEvents(reopened).some((event) => event.status === "ready"), false);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("a ready old-session prediction is replayed on reconnect without another model call", async () => {
+  const { harness, calls } = catchUpHarness();
+  try {
+    await waitFor(() => stateEvents(harness.eventsResponse).some((event) => event.status === "ready"));
+    assert.equal(calls.length, 1);
+
+    harness.eventsResponse.end();
+    const reopened = harness.openEvents();
+    assert.deepEqual(stateEvents(reopened), [
+      { type: "state", status: "ready", suggestion: "继续下一步", turn: 1 },
+    ]);
+    await sleep(360);
+    assert.equal(calls.length, 1, "an existing ready prediction must be reused");
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("catch-up waits until a running agent becomes idle", async () => {
+  const agentState = { status: "running" };
+  const { harness, calls } = catchUpHarness({ agentState });
+  try {
+    await sleep(330);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(stateEvents(harness.eventsResponse), [
+      { type: "state", status: "idle", suggestion: null, turn: null },
+    ]);
+
+    agentState.status = "idle";
+    harness.emitAgentStatus("idle");
+    await waitFor(() => stateEvents(harness.eventsResponse).some((event) => event.status === "ready"));
+    assert.equal(calls.length, 1);
+    assert.deepEqual(stateEvents(harness.eventsResponse).at(-1), {
+      type: "state",
+      status: "ready",
+      suggestion: "继续下一步",
+      turn: 1,
+    });
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("catch-up retries when the old session is still loading behind the first connection", async () => {
+  const { harness, calls } = catchUpHarness({ initiallyMissing: true });
+  try {
+    await sleep(420);
+    assert.equal(calls.length, 0);
+
+    harness.showSession();
+    await waitFor(
+      () => stateEvents(harness.eventsResponse).some((event) => event.status === "ready"),
+      2_500,
+    );
+    assert.equal(calls.length, 1);
+    assert.deepEqual(stateEvents(harness.eventsResponse).at(-1), {
+      type: "state",
+      status: "ready",
+      suggestion: "继续下一步",
+      turn: 1,
+    });
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("catch-up retries while an old session's event log is still empty", async () => {
+  const history = [];
+  const { harness, calls } = catchUpHarness({ history });
+  try {
+    await sleep(420);
+    assert.equal(calls.length, 0);
+
+    history.push(...catchUpHistory());
+    await waitFor(
+      () => stateEvents(harness.eventsResponse).some((event) => event.status === "ready"),
+      2_500,
+    );
+    assert.equal(calls.length, 1);
+    assert.deepEqual(stateEvents(harness.eventsResponse).at(-1), {
+      type: "state",
+      status: "ready",
+      suggestion: "继续下一步",
+      turn: 1,
+    });
   } finally {
     harness.cleanup();
   }

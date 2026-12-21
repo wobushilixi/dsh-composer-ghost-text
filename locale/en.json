@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Composer predictions",
-    "description": "Whispers a likely next prompt into the empty composer after a reply. Press Tab to fill it in, edit freely, and send only when you choose."
+    "description": "Whispers a likely next prompt into the empty composer after a reply, and locally completes messages from your own history as you retype them. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent for you."
   }
 }
