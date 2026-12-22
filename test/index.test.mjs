@@ -14,6 +14,7 @@ import {
   buildUserPrompt,
   choosePredictionReasoning,
   configurePrediction,
+  CONTINUE_ROUTE,
   DISMISS_ROUTE,
   extractUserHistory,
   findCatchUpTurn,
@@ -21,6 +22,7 @@ import {
   MAX_OPTIMIZED_PROMPT_CHARS,
   OPTIMIZE_ROUTE,
   readPredictionSettings,
+  REGENERATE_ROUTE,
   ROUTE,
   sanitizeOptimizedPrompt,
   sanitizeSuggestion,
@@ -350,7 +352,7 @@ test("client restores the suggestion after the draft is erased and treats whites
   assert.doesNotMatch(composeSource, /postDismiss\(/);
   const tabSource = client.slice(tabStart, arrowStart);
   assert.match(tabSource, /postDismiss\(/);
-  const escapeStart = client.indexOf('if (key === "Escape")', tabStart - 2000);
+  const escapeStart = client.indexOf('if (key === "Escape"', keydownStart);
   assert.ok(escapeStart >= 0 && escapeStart < tabStart);
   assert.match(client.slice(escapeStart, tabStart), /postDismiss\(/);
 });
@@ -359,7 +361,10 @@ test("client settings expose prediction mode, context limits, usage stats, and o
   const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
   assert.match(client, /const STATS_ROUTE = "\/composer-predictions\/stats"/);
   assert.match(client, /outcome: normalizedOutcome/);
-  assert.match(client, /current\.kind === "history" \? "dismissed" : "accepted"/);
+  assert.match(
+    client,
+    /current\.kind === "history" \|\| current\.kind === "inline"\s*\?\s*"dismissed"\s*:\s*"accepted"/,
+  );
   assert.match(client, /settings\.llmEnabled/);
   assert.match(client, /settings\.contextMessages/);
   assert.match(client, /settings\.contextChars/);
@@ -588,6 +593,9 @@ test("settings values read volatile config nodes and reject malformed updates", 
     predictionPreference: { get: () => "  Prefer concise answers.  " },
     toolSummaryEnabled: { get: () => false },
     historyCrossSession: { get: () => true },
+    inlineEnabled: { get: () => true },
+    inlineDelayMs: { get: () => 900 },
+    inlineMinChars: { get: () => 6 },
   };
   assert.deepEqual(readPredictionSettings(config), {
     enabled: false,
@@ -600,6 +608,9 @@ test("settings values read volatile config nodes and reject malformed updates", 
     predictionPreference: "Prefer concise answers.",
     toolSummaryEnabled: false,
     historyCrossSession: true,
+    inlineEnabled: true,
+    inlineDelayMs: 900,
+    inlineMinChars: 6,
   });
   assert.deepEqual(readPredictionSettings(undefined), {
     enabled: true,
@@ -612,6 +623,9 @@ test("settings values read volatile config nodes and reject malformed updates", 
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
+    inlineEnabled: false,
+    inlineDelayMs: 700,
+    inlineMinChars: 4,
   });
   const valid = {
     enabled: true,
@@ -624,6 +638,9 @@ test("settings values read volatile config nodes and reject malformed updates", 
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
+    inlineEnabled: false,
+    inlineDelayMs: 700,
+    inlineMinChars: 4,
   };
   assert.equal(validatePredictionSettingsInput({ ...valid, model: "m" }), null);
   assert.equal(validatePredictionSettingsInput({ ...valid, reasoningEffort: "turbo" }), null);
@@ -667,6 +684,9 @@ test("settings values read volatile config nodes and reject malformed updates", 
       predictionPreference: "Be brief.\nUse bullets.",
       toolSummaryEnabled: false,
       historyCrossSession: true,
+      inlineEnabled: false,
+      inlineDelayMs: 700,
+      inlineMinChars: 4,
     },
   );
 });
@@ -684,6 +704,9 @@ test("settings route reads the model catalog and saves volatile config through c
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
+    inlineEnabled: true,
+    inlineDelayMs: 900,
+    inlineMinChars: 6,
   };
   const entry = { id: "include:composer-predictions", patchId: "composer-predictions" };
   const edits = [];
@@ -754,6 +777,9 @@ test("settings route reads the model catalog and saves volatile config through c
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
+    inlineEnabled: true,
+    inlineDelayMs: 900,
+    inlineMinChars: 6,
   });
   await handler(fakeRequest("POST", SETTINGS_ROUTE, body), response);
   assert.equal(response.statusCode, 200);
@@ -769,6 +795,9 @@ test("settings route reads the model catalog and saves volatile config through c
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
+    inlineEnabled: true,
+    inlineDelayMs: 900,
+    inlineMinChars: 6,
   });
   assert.equal(edits.length, 1);
   assert.equal(edits[0], entry);
@@ -835,8 +864,10 @@ test("all host HTTP routes require authentication at the web-server boundary", (
   assert.deepEqual(
     registrations.map((route) => [route.path, route.kind, route.auth]).sort(),
     [
+      [CONTINUE_ROUTE, "exact", "required"],
       [DISMISS_ROUTE, "exact", "required"],
       [OPTIMIZE_ROUTE, "exact", "required"],
+      [REGENERATE_ROUTE, "exact", "required"],
       [ROUTE, "exact", "required"],
       [SETTINGS_ROUTE, "exact", "required"],
       [STATS_ROUTE, "exact", "required"],
@@ -940,6 +971,36 @@ function predictionHarness({
       const payload = typeof body === "string" ? body : JSON.stringify(body);
       await routes.get(OPTIMIZE_ROUTE).handler(
         fakeRequest(method, OPTIMIZE_ROUTE, method === "GET" ? undefined : payload),
+        response,
+      );
+      let json = null;
+      try {
+        json = JSON.parse(response.body);
+      } catch {
+        json = null;
+      }
+      return { response, json };
+    },
+    async continueDraft(body, method = "POST") {
+      const response = new FakeResponse();
+      const payload = typeof body === "string" ? body : JSON.stringify(body);
+      await routes.get(CONTINUE_ROUTE).handler(
+        fakeRequest(method, CONTINUE_ROUTE, method === "GET" ? undefined : payload),
+        response,
+      );
+      let json = null;
+      try {
+        json = JSON.parse(response.body);
+      } catch {
+        json = null;
+      }
+      return { response, json };
+    },
+    async regenerate(body, method = "POST") {
+      const response = new FakeResponse();
+      const payload = typeof body === "string" ? body : JSON.stringify(body);
+      await routes.get(REGENERATE_ROUTE).handler(
+        fakeRequest(method, REGENERATE_ROUTE, method === "GET" ? undefined : payload),
         response,
       );
       let json = null;
@@ -1795,4 +1856,179 @@ test("client exposes an optimize button that only fills the composer after expli
   assert.ok(start > 0 && boundary);
   const optimizeSource = tail.slice(0, boundary.index);
   assert.doesNotMatch(optimizeSource, /sendMessage|submitDraft|\.send\(/);
+});
+
+test("inline continuation sends the draft context and returns only a sanitized suffix", async () => {
+  const calls = [];
+  const streams = [];
+  const harness = predictionHarness({
+    config: {
+      enabled: true,
+      llmEnabled: true,
+      provider: "",
+      model: "",
+      reasoningEffort: "auto",
+      inlineEnabled: true,
+      inlineDelayMs: 700,
+      inlineMinChars: 4,
+    },
+    prepareCall(route) {
+      calls.push(route);
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream(options) {
+          streams.push(options);
+          return (async function* () {
+            yield { type: "text-delta", text: "请帮我写一个递归函数" };
+            yield { type: "finish", reason: { kind: "stop" } };
+          })();
+        },
+      });
+    },
+  });
+  try {
+    const first = await harness.continueDraft({
+      sessionId: harness.session.id,
+      draft: "请帮我写一个",
+    });
+    assert.equal(first.response.statusCode, 200);
+    assert.deepEqual(first.json, { ok: true, continuation: "递归函数" });
+    assert.deepEqual(calls, [{ provider: "header", model: "h" }]);
+    const prompt = streams[0].messages[0].content[0].text;
+    assert.match(prompt, /<draft>\n请帮我写一个\n<\/draft>/);
+    assert.ok(streams[0].system.length > 40);
+    assert.equal(streams[0].sessionId, harness.session.id);
+
+    const tooShort = await harness.continueDraft({
+      sessionId: harness.session.id,
+      draft: "请",
+    });
+    assert.equal(tooShort.response.statusCode, 200);
+    assert.deepEqual(tooShort.json, { ok: true, continuation: "" });
+    assert.equal(calls.length, 1);
+
+    const invalid = await harness.continueDraft({ sessionId: harness.session.id });
+    assert.equal(invalid.response.statusCode, 400);
+    assert.deepEqual(invalid.json, { error: "invalid-request" });
+    const wrongMethod = await harness.continueDraft(
+      { sessionId: harness.session.id, draft: "请帮我写一个" },
+      "GET",
+    );
+    assert.equal(wrongMethod.response.statusCode, 405);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("inline continuation is opt-in and does not call a model when disabled", async () => {
+  let called = 0;
+  const harness = predictionHarness({
+    config: { enabled: true, llmEnabled: true, inlineEnabled: false },
+    prepareCall() {
+      called += 1;
+      throw new Error("inline completion must be disabled");
+    },
+  });
+  try {
+    const { response, json } = await harness.continueDraft({
+      sessionId: harness.session.id,
+      draft: "请帮我写一个",
+    });
+    assert.equal(response.statusCode, 403);
+    assert.deepEqual(json, { error: "inline-disabled" });
+    assert.equal(called, 0);
+    const settings = await harness.getSettings();
+    assert.equal(settings.settings.inlineEnabled, false);
+    assert.equal(settings.settings.inlineDelayMs, 700);
+    assert.equal(settings.settings.inlineMinChars, 4);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("regenerate reruns a dismissed completed turn and rejects busy or turn-less sessions", async () => {
+  const calls = [];
+  const harness = predictionHarness({
+    config: { enabled: true, llmEnabled: true, provider: "", model: "", reasoningEffort: "auto" },
+    history: catchUpHistory(),
+    prepareCall(route) {
+      calls.push(route);
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream() {
+          return (async function* () {
+            yield { type: "text-delta", text: `下一步建议 ${calls.length}` };
+            yield { type: "finish", reason: { kind: "stop" } };
+          })();
+        },
+      });
+    },
+  });
+  try {
+    await waitFor(() => stateEvents(harness.eventsResponse).some((event) => event.status === "ready"));
+    const before = calls.length;
+    const cleared = await harness.dismiss(1);
+    assert.equal(cleared.cleared, true);
+    assert.equal(stateEvents(harness.eventsResponse).at(-1).status, "idle");
+
+    const regenerated = await harness.regenerate({ sessionId: harness.session.id });
+    assert.equal(regenerated.response.statusCode, 200);
+    assert.deepEqual(regenerated.json, { ok: true, turn: 1 });
+    await waitFor(() => stateEvents(harness.eventsResponse).at(-1)?.status === "ready");
+    assert.equal(calls.length, before + 1);
+    assert.equal(stateEvents(harness.eventsResponse).at(-1).suggestion, `下一步建议 ${calls.length}`);
+
+    const wrongMethod = await harness.regenerate({ sessionId: harness.session.id }, "GET");
+    assert.equal(wrongMethod.response.statusCode, 405);
+  } finally {
+    harness.cleanup();
+  }
+
+  const busy = predictionHarness({
+    config: { enabled: true, llmEnabled: true },
+    history: catchUpHistory(),
+    agentState: { status: "running" },
+    prepareCall() {
+      throw new Error("busy agent must not generate");
+    },
+  });
+  try {
+    const { response, json } = await busy.regenerate({ sessionId: busy.session.id });
+    assert.equal(response.statusCode, 409);
+    assert.deepEqual(json, { error: "busy" });
+  } finally {
+    busy.cleanup();
+  }
+
+  const empty = predictionHarness({
+    config: { enabled: true, llmEnabled: true },
+    prepareCall() {
+      throw new Error("turn-less session must not generate");
+    },
+  });
+  try {
+    const { response, json } = await empty.regenerate({ sessionId: empty.session.id });
+    assert.equal(response.statusCode, 409);
+    assert.deepEqual(json, { error: "no-turn" });
+  } finally {
+    empty.cleanup();
+  }
+});
+
+test("client wires opt-in inline completion and Alt+G regeneration without accepting or sending", async () => {
+  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+  assert.match(client, /const CONTINUE_ROUTE = "\/composer-predictions\/continue"/);
+  assert.match(client, /const REGENERATE_ROUTE = "\/composer-predictions\/regenerate"/);
+  assert.match(client, /const inlineEligible =/);
+  assert.match(client, /key\.toLowerCase\(\) === "g" \|\| event\.code === "KeyG"/);
+  assert.match(client, /fetch\(CONTINUE_ROUTE/);
+  assert.match(client, /fetch\(REGENERATE_ROUTE/);
+  assert.match(client, /"data-ghost-kind": ghostKind/);
+  assert.match(client, /ghostKind === "history" \|\| ghostKind === "inline"/);
+
+  const start = client.indexOf("const inlineEligible =");
+  const end = client.indexOf("useEffect(", start);
+  assert.ok(start > 0 && end > start);
+  const inlineSource = client.slice(start, end);
+  assert.doesNotMatch(inlineSource, /setDraft\(|sendMessage|submitDraft|\.send\(/);
 });

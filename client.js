@@ -29,6 +29,9 @@ window.__ModuleLoader__.load({
     const STATS_ROUTE = "/composer-predictions/stats";
     const OPTIMIZE_ROUTE = "/composer-predictions/optimize";
     const OPTIMIZE_MAX_CHARS = 12_000;
+    const CONTINUE_ROUTE = "/composer-predictions/continue";
+    const REGENERATE_ROUTE = "/composer-predictions/regenerate";
+    const INLINE_MAX_DRAFT_CHARS = 4_000;
     const STYLE_ID = "dsh-composer-ghost-text-style";
     const CARD_ATTR = "data-dsh-composer-prediction";
     const RECONNECT_STEPS = [1000, 2000, 4000, 8000];
@@ -84,6 +87,16 @@ window.__ModuleLoader__.load({
           "同时参考同工作区的其他会话历史（仅本机）",
         "开启后，输入补全会从同工作区其他会话的用户消息中查找相似前缀；只在本机读取，不发给模型。":
           "开启后，输入补全会从同工作区其他会话的用户消息中查找相似前缀；只在本机读取，不发给模型。",
+        "行内续写": "行内续写",
+        "输入停顿后由模型续写当前草稿（默认关闭，会增加 token 消耗）":
+          "输入停顿后由模型续写当前草稿（默认关闭，会增加 token 消耗）",
+        "停顿时会额外调用一次预测模型，从你的草稿末尾继续写；按 Tab 填入整段，按 → 逐词填入。":
+          "停顿时会额外调用一次预测模型，从你的草稿末尾继续写；按 Tab 填入整段，按 → 逐词填入。",
+        "停顿时间（毫秒，300–2000）": "停顿时间（毫秒，300–2000）",
+        "最少触发字数（2–20）": "最少触发字数（2–20）",
+        "续写最多 120 个字符；只在你停下输入时触发，继续输入或按 Esc 可忽略。":
+          "续写最多 120 个字符；只在你停下输入时触发，继续输入或按 Esc 可忽略。",
+        "重猜": "重猜",
         "本机用量统计": "本机用量统计",
         "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。":
           "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。",
@@ -96,8 +109,8 @@ window.__ModuleLoader__.load({
         "刷新统计": "刷新统计",
         "重置统计": "重置统计",
         "已重置": "已重置",
-        "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）和预测偏好（不超过 600 字符）。":
-          "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）和预测偏好（不超过 600 字符）。",
+        "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）、预测偏好（不超过 600 字符）及行内续写参数（停顿 300–2000 毫秒，最少 2–20 字）。":
+          "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）、预测偏好（不超过 600 字符）及行内续写参数（停顿 300–2000 毫秒，最少 2–20 字）。",
         "已展示": "已展示",
         "空结果": "空结果",
         "失败": "失败",
@@ -173,6 +186,16 @@ window.__ModuleLoader__.load({
           "Also use history from other sessions in this workspace (local only)",
         "开启后，输入补全会从同工作区其他会话的用户消息中查找相似前缀；只在本机读取，不发给模型。":
           "When on, typing matches similar prefixes from user messages in other sessions of the same workspace; read locally, never sent to a model.",
+        "行内续写": "Inline continuation",
+        "输入停顿后由模型续写当前草稿（默认关闭，会增加 token 消耗）":
+          "After a typing pause, let the model continue the current draft (off by default; adds model calls)",
+        "停顿时会额外调用一次预测模型，从你的草稿末尾继续写；按 Tab 填入整段，按 → 逐词填入。":
+          "A pause makes one extra prediction-model call to continue your draft. Press Tab to fill it all or Right Arrow word by word.",
+        "停顿时间（毫秒，300–2000）": "Pause before continuing (ms, 300–2000)",
+        "最少触发字数（2–20）": "Minimum draft characters (2–20)",
+        "续写最多 120 个字符；只在你停下输入时触发，继续输入或按 Esc 可忽略。":
+          "At most 120 characters. It only runs after you pause typing; keep typing or press Esc to ignore it.",
+        "重猜": "Redo",
         "本机用量统计": "Local usage",
         "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。":
           "Counts accumulate from the current plugin process start, stay in local memory, and reset on restart.",
@@ -185,8 +208,8 @@ window.__ModuleLoader__.load({
         "刷新统计": "Refresh stats",
         "重置统计": "Reset stats",
         "已重置": "Reset.",
-        "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）和预测偏好（不超过 600 字符）。":
-          "Invalid settings: check the history message count (2–30), context characters (1000–30000), and prediction preference (up to 600 characters).",
+        "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）、预测偏好（不超过 600 字符）及行内续写参数（停顿 300–2000 毫秒，最少 2–20 字）。":
+          "Invalid settings: check the history message count (2–30), context characters (1000–30000), prediction preference (up to 600 characters), and inline continuation values (pause 300–2000 ms, minimum 2–20 characters).",
         "已展示": "shown",
         "空结果": "empty",
         "失败": "failed",
@@ -751,18 +774,34 @@ window.__ModuleLoader__.load({
         draft: "",
         turn: null,
         sessionId: "",
+        phase: "inert",
+        status: "idle",
       });
       const actionsRef = useRef(inputActions);
       actionsRef.current = inputActions;
 
-      const [remote, setRemote] = useState({ sid: null, status: "idle", suggestion: null, turn: null });
+      const [remote, setRemote] = useState({
+        sid: null,
+        status: "idle",
+        suggestion: null,
+        turn: null,
+        inline: null,
+      });
       const [historyState, setHistoryState] = useState({ sid: null, enabled: false, items: [] });
       const [dismissedTurn, setDismissedTurn] = useState(null);
       const [historyDismissedDraft, setHistoryDismissedDraft] = useState(null);
+      const [inlineState, setInlineState] = useState({ sid: null, draft: "", text: "" });
+      const [inlineDismissedDraft, setInlineDismissedDraft] = useState(null);
       const [geometry, setGeometry] = useState(null);
       const [styleReady, setStyleReady] = useState(false);
       const sessionIdRef = useRef(sessionId);
       sessionIdRef.current = sessionId;
+      const inlineStateRef = useRef({ sid: null, draft: "", text: "" });
+      const inlineAttemptedRef = useRef("");
+      const updateInline = (next) => {
+        inlineStateRef.current = next;
+        setInlineState(next);
+      };
 
       // The style tag is shared by every session; ensure it exists before the
       // first ghost can paint.
@@ -774,10 +813,13 @@ window.__ModuleLoader__.load({
       // A new session starts with a clean slate. remote.sid makes an old
       // session's last snapshot invisible during the one render before this runs.
       useEffect(() => {
-        setRemote({ sid: null, status: "idle", suggestion: null, turn: null });
+        setRemote({ sid: null, status: "idle", suggestion: null, turn: null, inline: null });
         setHistoryState({ sid: null, enabled: false, items: [] });
         setDismissedTurn(null);
         setHistoryDismissedDraft(null);
+        setInlineDismissedDraft(null);
+        inlineAttemptedRef.current = "";
+        updateInline({ sid: null, draft: "", text: "" });
         setGeometry(null);
         if (!sessionId) return undefined;
 
@@ -798,12 +840,28 @@ window.__ModuleLoader__.load({
           }
           if (!message || message.type !== "state") return;
           const turn = typeof message.turn === "number" ? message.turn : null;
+          const inlineInfo =
+            message.inline && typeof message.inline === "object"
+              ? {
+                  enabled: message.inline.enabled === true,
+                  delayMs: Number.isFinite(message.inline.delayMs) ? message.inline.delayMs : 700,
+                  minChars: Number.isFinite(message.inline.minChars)
+                    ? message.inline.minChars
+                    : 4,
+                }
+              : null;
           if (
             message.status === "ready" &&
             typeof message.suggestion === "string" &&
             message.suggestion.trim().length > 0
           ) {
-            setRemote({ sid: sessionId, status: "ready", suggestion: message.suggestion, turn });
+            setRemote({
+              sid: sessionId,
+              status: "ready",
+              suggestion: message.suggestion,
+              turn,
+              inline: inlineInfo,
+            });
             return;
           }
           setRemote({
@@ -811,6 +869,7 @@ window.__ModuleLoader__.load({
             status: message.status === "pending" ? "pending" : "idle",
             suggestion: null,
             turn,
+            inline: inlineInfo,
           });
         };
         const wait = (ms) => new Promise((resolve) => {
@@ -898,6 +957,22 @@ window.__ModuleLoader__.load({
 
       const ready = remote.sid === sessionId && remote.status === "ready" && typeof remote.suggestion === "string";
       const blankDraft = isBlankDraft(draft);
+      const inlineSettings =
+        remote.sid === sessionId && remote.inline && remote.inline.enabled === true
+          ? remote.inline
+          : null;
+      const inlineReady = Boolean(
+        inlineSettings &&
+        styleReady &&
+        inlineState.sid === sessionId &&
+        inlineState.draft === draft &&
+        typeof inlineState.text === "string" &&
+        inlineState.text.length > 0 &&
+        !blankDraft &&
+        phase === "plain" &&
+        !composing &&
+        inlineDismissedDraft !== draft,
+      );
       const llmVisible = Boolean(
         styleReady &&
         ready &&
@@ -908,6 +983,7 @@ window.__ModuleLoader__.load({
       );
       const historyCandidate =
         styleReady &&
+        !inlineReady &&
         historyState.sid === sessionId &&
         historyState.enabled &&
         phase === "plain" &&
@@ -917,14 +993,36 @@ window.__ModuleLoader__.load({
           ? pickHistorySuggestion(historyState.items, draft)
           : null;
       const historyVisible = Boolean(historyCandidate && historyCandidate.suffix);
-      const ghostKind = historyVisible ? "history" : "llm";
-      const visible = historyVisible || llmVisible;
-      const ghostText = historyVisible
-        ? historyCandidate.suffix
-        : llmVisible
-          ? remote.suggestion
-          : "";
-      const acceptText = historyVisible ? historyCandidate.text : llmVisible ? remote.suggestion : "";
+      const ghostKind = inlineReady ? "inline" : historyVisible ? "history" : "llm";
+      const visible = inlineReady || historyVisible || llmVisible;
+      const ghostText = inlineReady
+        ? inlineState.text
+        : historyVisible
+          ? historyCandidate.suffix
+          : llmVisible
+            ? remote.suggestion
+            : "";
+      const acceptText = inlineReady
+        ? draft + inlineState.text
+        : historyVisible
+          ? historyCandidate.text
+          : llmVisible
+            ? remote.suggestion
+            : "";
+      const inlineChars = Array.from(typeof draft === "string" ? draft.trim() : "").length;
+      const inlineEligible = Boolean(
+        inlineSettings &&
+        styleReady &&
+        !inlineReady &&
+        !blankDraft &&
+        phase === "plain" &&
+        !composing &&
+        inlineChars >= inlineSettings.minChars &&
+        draft.length <= INLINE_MAX_DRAFT_CHARS &&
+        inlineDismissedDraft !== draft &&
+        inlineAttemptedRef.current !== `${sessionId}\u0000${draft}` &&
+        !historyVisible,
+      );
       const shown = Boolean(visible && geometry);
       stateRef.current = {
         visible: shown,
@@ -934,7 +1032,67 @@ window.__ModuleLoader__.load({
         draft,
         turn: remote.turn,
         sessionId,
+        phase,
+        status: remote.status,
       };
+
+      // A continuation belongs to one exact draft. If that draft changes,
+      // forget it immediately so returning to an earlier prefix can never
+      // resurrect an old suffix. Returning to an empty composer also clears
+      // the "already tried" latch, so a fresh draft can be tried again.
+      useEffect(() => {
+        const current = inlineStateRef.current;
+        if (current.sid === sessionId && current.draft !== draft) {
+          updateInline({ sid: sessionId, draft, text: "" });
+        }
+        if (isBlankDraft(draft)) inlineAttemptedRef.current = "";
+      }, [draft, sessionId]);
+
+      // Once history has nothing to offer and the user pauses, ask the host
+      // for a short continuation. Local guards make a fast typist skip the
+      // model entirely: only one request is in flight, and only for a stable,
+      // unchanged draft with the caret still at the end.
+      useEffect(() => {
+        if (!inlineEligible) return undefined;
+        const root = rootRef.current;
+        const context = editorContext(root, null);
+        if (!context || !caretAtEditorEnd(context.editor)) return undefined;
+        const delayMs = Math.max(300, Math.min(2_000, Number(inlineSettings.delayMs) || 700));
+        const attemptKey = `${sessionId}\u0000${draft}`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+          if (controller.signal.aborted) return;
+          const live = editorContext(rootRef.current, null);
+          if (!live || !caretAtEditorEnd(live.editor)) return;
+          inlineAttemptedRef.current = attemptKey;
+          void (async () => {
+            try {
+              const response = await fetch(CONTINUE_ROUTE, {
+                method: "POST",
+                headers: { "content-type": "application/json", accept: "application/json" },
+                credentials: "same-origin",
+                cache: "no-store",
+                signal: controller.signal,
+                body: JSON.stringify({ sessionId, draft }),
+              });
+              const data = await response.json().catch(() => null);
+              if (controller.signal.aborted || sessionIdRef.current !== sessionId) return;
+              const continuation =
+                response.ok && data && data.ok === true && typeof data.continuation === "string"
+                  ? data.continuation
+                  : "";
+              updateInline({ sid: sessionId, draft, text: continuation });
+            } catch {
+              if (controller.signal.aborted) return;
+              updateInline({ sid: sessionId, draft, text: "" });
+            }
+          })();
+        }, delayMs);
+        return () => {
+          clearTimeout(timer);
+          controller.abort();
+        };
+      }, [inlineEligible, inlineSettings?.delayMs, inlineSettings?.minChars, sessionId, draft]);
 
       // Position against the real placeholder (falling back to the editor's
       // text box), then hide the native placeholder with the card attribute.
@@ -950,7 +1108,7 @@ window.__ModuleLoader__.load({
         }
         if (!card) return undefined;
         const editor = card.querySelector("[data-composer-input]");
-        if (ghostKind === "history" && editor) {
+        if ((ghostKind === "history" || ghostKind === "inline") && editor) {
           // Inline completions must sit on exactly the same baseline as the
           // text the user typed. Copy the editor's resolved typography once
           // per mode/geometry change; the LLM placeholder path keeps the
@@ -963,7 +1121,10 @@ window.__ModuleLoader__.load({
           for (const property of EDITOR_FONT_PROPERTIES) host.style[property] = "";
         }
         const sync = () => {
-          const next = ghostKind === "history" ? measureCaretOverlay(host) : measureOverlay(host);
+          const next =
+            ghostKind === "history" || ghostKind === "inline"
+              ? measureCaretOverlay(host)
+              : measureOverlay(host);
           setGeometry((previous) => (sameGeometry(previous, next) ? previous : next));
         };
         sync();
@@ -1043,18 +1204,78 @@ window.__ModuleLoader__.load({
 
         const onKeyDown = (event) => {
           const current = stateRef.current;
-          if (!current.visible) return;
           const key = typeof event.key === "string" ? event.key : "";
-          if (key === "Escape") {
+          if (key === "Escape" && current.visible) {
             if (!editorContext(rootRef.current, event)) return;
             current.visible = false;
-            if (current.kind === "history") setHistoryDismissedDraft(current.draft);
+            if (current.kind === "history" || current.kind === "inline") {
+              setHistoryDismissedDraft(current.draft);
+              setInlineDismissedDraft(current.draft);
+              if (current.kind === "inline") {
+                updateInline({ sid: current.sessionId, draft: current.draft, text: "" });
+              }
+            }
             if (current.turn !== null && current.turn !== undefined) {
               setDismissedTurn(current.turn);
               postDismiss(current.sessionId, current.turn, "dismissed");
             }
             return;
           }
+
+          // Alt+G asks for a different prediction after the turn. It is
+          // intentionally still available when the preview is hidden (after
+          // Escape or a failed/empty prediction), as long as the composer is
+          // empty and the previous request has settled.
+          if (
+            !event.defaultPrevented &&
+            !event.repeat &&
+            event.altKey &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.shiftKey &&
+            !event.isComposing &&
+            event.keyCode !== 229 &&
+            !composing &&
+            (key.toLowerCase() === "g" || event.code === "KeyG")
+          ) {
+            const context = editorContext(rootRef.current, event);
+            if (!context || !isBlankDraft(current.draft) || current.phase !== "plain") return;
+            if (current.status === "pending") return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            setDismissedTurn(null);
+            void (async () => {
+              try {
+                const response = await fetch(REGENERATE_ROUTE, {
+                  method: "POST",
+                  headers: { "content-type": "application/json", accept: "application/json" },
+                  credentials: "same-origin",
+                  cache: "no-store",
+                  body: JSON.stringify({ sessionId: current.sessionId }),
+                });
+                if (!response.ok) {
+                  const data = await response.json().catch(() => null);
+                  if (typeof console !== "undefined" && typeof console.warn === "function") {
+                    console.warn(
+                      "[dsh-composer-ghost-text] could not regenerate a suggestion:",
+                      data?.error || response.status,
+                    );
+                  }
+                }
+              } catch (error) {
+                if (typeof console !== "undefined" && typeof console.warn === "function") {
+                  console.warn(
+                    "[dsh-composer-ghost-text] could not regenerate a suggestion:",
+                    error,
+                  );
+                }
+              }
+            })();
+            return;
+          }
+
+          if (!current.visible) return;
           if (
             event.defaultPrevented ||
             event.repeat ||
@@ -1072,13 +1293,24 @@ window.__ModuleLoader__.load({
           if (key === "Tab") {
             const context = editorContext(rootRef.current, event);
             if (!context) return;
-            if (current.kind === "history" && !caretAtEditorEnd(context.editor)) return;
+            if (
+              (current.kind === "history" || current.kind === "inline") &&
+              !caretAtEditorEnd(context.editor)
+            ) {
+              return;
+            }
             const text = current.accept;
             if (typeof text !== "string" || text.length === 0) return;
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
             current.visible = false;
+            setHistoryDismissedDraft(text);
+            setInlineDismissedDraft(text);
+            inlineAttemptedRef.current = `${current.sessionId}\u0000${text}`;
+            if (current.kind === "inline") {
+              updateInline({ sid: current.sessionId, draft: text, text: "" });
+            }
             // Accepting a suggestion settles this turn: clearing the filled
             // draft later must not bring the accepted suggestion back.
             if (current.turn !== null && current.turn !== undefined) {
@@ -1089,7 +1321,9 @@ window.__ModuleLoader__.load({
               postDismiss(
                 current.sessionId,
                 current.turn,
-                current.kind === "history" ? "dismissed" : "accepted",
+                current.kind === "history" || current.kind === "inline"
+                  ? "dismissed"
+                  : "accepted",
               );
             }
             try {
@@ -1103,9 +1337,9 @@ window.__ModuleLoader__.load({
           }
 
           // In-draft history completions can be eaten word by word with
-          // ArrowRight. LLM predictions only appear on an empty composer, so
-          // ArrowRight there keeps its native caret-navigation behaviour.
-          if (key === "ArrowRight" && current.kind === "history") {
+          // ArrowRight. Inline continuations use the same key. Empty-draft
+          // LLM predictions keep ArrowRight's native caret behaviour.
+          if (key === "ArrowRight" && (current.kind === "history" || current.kind === "inline")) {
             const context = editorContext(rootRef.current, event);
             if (!context || !caretAtEditorEnd(context.editor)) return;
             const base = typeof current.draft === "string" ? current.draft : "";
@@ -1120,12 +1354,23 @@ window.__ModuleLoader__.load({
             event.stopPropagation();
             event.stopImmediatePropagation();
             const nextDraft = base + chunk;
+            const remaining = rest.slice(chunk.length);
             // Keep the ref truthful until React re-renders with the new draft;
             // a second fast keypress must not advance from the stale prefix.
             current.draft = nextDraft;
             current.accept = target;
-            current.ghost = rest.slice(chunk.length);
-            current.visible = Boolean(current.ghost && nextDraft !== target);
+            current.ghost = remaining;
+            current.visible = Boolean(remaining && nextDraft !== target);
+            if (current.kind === "inline") {
+              setHistoryDismissedDraft(nextDraft);
+              if (remaining) {
+                updateInline({ sid: current.sessionId, draft: nextDraft, text: remaining });
+              } else {
+                updateInline({ sid: current.sessionId, draft: nextDraft, text: "" });
+                setInlineDismissedDraft(nextDraft);
+                inlineAttemptedRef.current = `${current.sessionId}\u0000${nextDraft}`;
+              }
+            }
             try {
               actionsRef.current?.setDraft?.(nextDraft);
             } catch (error) {
@@ -1160,7 +1405,7 @@ window.__ModuleLoader__.load({
       let screenReaderText = "";
       if (shown) {
         const template = t(
-          ghostKind === "history"
+          ghostKind === "history" || ghostKind === "inline"
             ? "输入补全：{text} 按 Tab 填入整句，按右方向键逐词填入，或继续输入忽略。"
             : "建议的下一条消息：{text} 按 Tab 填入，或继续输入忽略。",
         );
@@ -1190,12 +1435,19 @@ window.__ModuleLoader__.load({
                   { className: "dsh-cp-hint" },
                   h("kbd", null, "Tab"),
                   h("span", { className: "dsh-cp-hint-label" }, t("填入")),
-                  ghostKind === "history"
+                  ghostKind === "history" || ghostKind === "inline"
                     ? [
                         h("kbd", { key: "word-key" }, "→"),
                         h("span", { key: "word-label", className: "dsh-cp-hint-label" }, t("逐词")),
                       ]
-                    : null,
+                    : [
+                        h("kbd", { key: "regen-key" }, "Alt G"),
+                        h(
+                          "span",
+                          { key: "regen-label", className: "dsh-cp-hint-label" },
+                          t("重猜"),
+                        ),
+                      ],
                 ),
               ),
               h(
@@ -1253,6 +1505,9 @@ window.__ModuleLoader__.load({
         predictionPreference: "",
         toolSummaryEnabled: true,
         historyCrossSession: false,
+        inlineEnabled: false,
+        inlineDelayMs: 700,
+        inlineMinChars: 4,
       });
       const [stats, setStats] = useState(null);
       const [notice, setNotice] = useState("");
@@ -1289,6 +1544,9 @@ window.__ModuleLoader__.load({
                 typeof next.predictionPreference === "string" ? next.predictionPreference : "",
               toolSummaryEnabled: next.toolSummaryEnabled !== false,
               historyCrossSession: next.historyCrossSession === true,
+              inlineEnabled: next.inlineEnabled === true,
+              inlineDelayMs: Number.isFinite(next.inlineDelayMs) ? next.inlineDelayMs : 700,
+              inlineMinChars: Number.isFinite(next.inlineMinChars) ? next.inlineMinChars : 4,
             });
             setLoadFailed(false);
             setError("");
@@ -1508,6 +1766,13 @@ window.__ModuleLoader__.load({
                   : "",
               toolSummaryEnabled: data.settings.toolSummaryEnabled !== false,
               historyCrossSession: data.settings.historyCrossSession === true,
+              inlineEnabled: data.settings.inlineEnabled === true,
+              inlineDelayMs: Number.isFinite(data.settings.inlineDelayMs)
+                ? data.settings.inlineDelayMs
+                : 700,
+              inlineMinChars: Number.isFinite(data.settings.inlineMinChars)
+                ? data.settings.inlineMinChars
+                : 4,
             });
           }
           setNotice(t("已保存，下一条预测生效。"));
@@ -1517,7 +1782,7 @@ window.__ModuleLoader__.load({
               saveError instanceof Error && saveError.message === "unsupported-reasoning-effort"
                 ? "所选模型不支持该推理强度，请改选“自动”或其他档位。"
                 : saveError instanceof Error && saveError.message === "invalid-settings"
-                  ? "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）和预测偏好（不超过 600 字符）。"
+                  ? "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）、预测偏好（不超过 600 字符）及行内续写参数（停顿 300–2000 毫秒，最少 2–20 字）。"
                   : "保存失败，请稍后重试。",
             ),
           );
@@ -1785,6 +2050,72 @@ window.__ModuleLoader__.load({
             t(
               "开启后，输入补全会从同工作区其他会话的用户消息中查找相似前缀；只在本机读取，不发给模型。",
             ),
+          ),
+        ),
+        h(
+          "div",
+          { className: "dsh-cp-field" },
+          h("div", { className: "dsh-cp-field-label" }, t("行内续写")),
+          h(
+            "label",
+            { className: "dsh-cp-check" },
+            h("input", {
+              type: "checkbox",
+              checked: settings.inlineEnabled,
+              onChange: changeOption("inlineEnabled"),
+              disabled: saving || !settings.enabled || !settings.llmEnabled,
+            }),
+            h(
+              "span",
+              null,
+              t("输入停顿后由模型续写当前草稿（默认关闭，会增加 token 消耗）"),
+            ),
+          ),
+          h(
+            "div",
+            { className: "dsh-cp-hintline" },
+            t(
+              "停顿时会额外调用一次预测模型，从你的草稿末尾继续写；按 Tab 填入整段，按 → 逐词填入。",
+            ),
+          ),
+          h(
+            "div",
+            { className: "dsh-cp-number-row" },
+            h(
+              "label",
+              { className: "dsh-cp-number" },
+              h("span", { className: "dsh-cp-hintline" }, t("停顿时间（毫秒，300–2000）")),
+              h("input", {
+                id: "dsh-cp-inline-delay",
+                type: "number",
+                min: 300,
+                max: 2000,
+                step: 100,
+                value: settings.inlineDelayMs,
+                onChange: changeContextNumber("inlineDelayMs"),
+                disabled: saving || !settings.inlineEnabled,
+              }),
+            ),
+            h(
+              "label",
+              { className: "dsh-cp-number" },
+              h("span", { className: "dsh-cp-hintline" }, t("最少触发字数（2–20）")),
+              h("input", {
+                id: "dsh-cp-inline-min-chars",
+                type: "number",
+                min: 2,
+                max: 20,
+                step: 1,
+                value: settings.inlineMinChars,
+                onChange: changeContextNumber("inlineMinChars"),
+                disabled: saving || !settings.inlineEnabled,
+              }),
+            ),
+          ),
+          h(
+            "div",
+            { className: "dsh-cp-hintline" },
+            t("续写最多 120 个字符；只在你停下输入时触发，继续输入或按 Esc 可忽略。"),
           ),
         ),
         stats

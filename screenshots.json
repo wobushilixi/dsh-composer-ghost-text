@@ -4,5 +4,6 @@
   "docs/settings-config-prediction.png",
   "docs/history-prefix-completion.png",
   "docs/attachments-prediction.png",
-  "docs/cross-session-history.png"
+  "docs/cross-session-history.png",
+  "docs/inline-completion.png"
 ]
