@@ -1,8 +1,8 @@
 # 验证记录
 
-- 日期：2026-12-19（含 Claude Style 层叠修复复测、0.2.0 准确度调优、0.3.0 可配置模型与 0.4.0 稳定性补强）；2026-12-22 增补 0.5.0（旧会话 catch-up、历史前缀补全与逐词接受）与 0.5.1（历史补全定位、附件可见性修复）
+- 日期：2026-12-19（含 Claude Style 层叠修复复测、0.2.0 准确度调优、0.3.0 可配置模型与 0.4.0 稳定性补强）；2026-12-22 增补 0.5.0（旧会话 catch-up、历史前缀补全与逐词接受）、0.5.1（历史补全定位、附件可见性修复）与 0.5.2（输入后删空恢复、IME 临时隐藏）
 - 运行环境：Windows；DeepSeek Harness 0.3.0-rc.4（桌面安装的 DSH 内核）
-- 插件：`dsh-composer-ghost-text@0.5.1`（桌面 profile 链接的本目录已升级为 0.5.1；0.5.1 的 E2E 在隔离 profile 完成，桌面需刷新 / 重启加载新前端）
+- 插件：`dsh-composer-ghost-text@0.5.2`（桌面 profile 链接的本目录已升级为 0.5.2；0.5.2 的 E2E 在隔离 profile 完成，桌面刷新或重新启用插件后加载新前端）
 
 ## 安装状态
 
@@ -30,7 +30,7 @@ node --test test/index.test.mjs
 
 - `index.js` 语法检查：通过
 - `client.js` 语法检查：通过
-- 单元测试：**29 项通过，0 项失败**（约 5.61 秒）
+- 单元测试：**30 项通过，0 项失败**（约 5.67 秒）
 
 覆盖内容：
 
@@ -45,8 +45,11 @@ node --test test/index.test.mjs
 - 稳定性补强（0.4.0）：新增断言验证三个 HTTP 路由都在 `webServer` 注册边界声明鉴权；固定预测路由无法准备时只回退当前会话模型一次（不会无限重试）；预测流被截断（`max-tokens`）时不产生建议；解构目录时的 provider/model 并发查询与失败隔离、显式推理档保存校验、dismiss 竞争与重试去重等逻辑与旧测试共同运行。
 - 0.5.0：`extractUserHistory` 验证只保留近期用户文本、跳过系统提醒和超长消息；`findCatchUpTurn` 验证异步分块倒序扫描找到最新 completed turn；旧会话首次打开只 catch-up 一次且 dismiss 粘滞；ready 后重连只重放不重复调用模型；running agent 延后到 idle；会话尚在加载或事件日志为空时退避重试直到成功或终止。
 - 0.5.1：新增静态回归测试「client anchors history completion after the last glyph and does not gate suggestions on attachments」，从 `client.js` 的 `measureCaretOverlay` 到 `measureOverlay` 之间断言定位使用 `rect.right - anchorRect.left` 且不含旧的 `rect.left - anchorRect.left`，并断言不再使用 `attachmentCount` 门控建议。
+- 0.5.2：新增静态回归测试覆盖：`isBlankDraft` 将空白/换行视为空草稿；清除建议的 effect 不再依赖 `draft`，只在发送阶段触发；可见性改用 `blankDraft`；IME 组合只临时隐藏、不调用 `postDismiss`；`Escape` 与 `Tab` 仍显式结束建议。
 
 ## 真实界面端到端验收
+
+> 0.5.2 的浏览器验收见下文「输入后删空恢复与 IME 处理修复（0.5.2）」；其余小节保留 0.5.0 / 0.5.1 及更早版本的原始记录。
 
 方式：通过真实浏览器打开隔离实例的 DSH Web UI，用真实模型（测试中使用 DeepSeek-V4.1-Flash）在标准主题下进行了 6 轮对话，并在浏览器里直接按 `Tab`、`Shift+Tab`、`Esc`、输入内容、切换会话。发现 Claude Style 层叠问题后，又在启用 `dsh-claude-style@0.23.4` 的隔离实例中额外进行了 2 轮对话；0.3.0 的设置页与配置后预测也在启用 `dsh-claude-style@0.23.4` 的隔离实例中单独验收。涉及建议可见性、草稿内容、placeholder、网络请求与 DOM 的断言均在页面内读取。**0.1.0–0.3.0 的 E2E 证据见下文；0.4.0 的改动以单元测试、语法检查与宿主热重载验证为主，未重跑整轮浏览器矩阵；0.5.0 在清理掉调试日志的干净构建上重新做了真实页面 E2E，见“旧会话 catch-up 与历史前缀补全（0.5.0）”。**
 
@@ -71,7 +74,7 @@ node --test test/index.test.mjs
 
 第一轮验收时，“忽略”状态只保存在浏览器组件里，没有告诉宿主。于是按 `Esc` 后切到另一个会话再回来，组件重新挂载，从宿主仍为 `ready` 的状态里又把同一条已忽略建议显示出来；开始输入后清空草稿也有同样的复活风险。
 
-修复方式是新增同源 `POST /composer-predictions/dismiss`，请求体为 `{ sessionId, turn }`；宿主只清除与当前轮次完全匹配的 `ready` / `pending` 状态，客户端在接受、`Esc`、开始输入等隐藏场景通知宿主（0.5.1 起添加附件不再隐藏建议）。修复后重新启动隔离实例并复测：`Esc`、输入忽略、`Tab` 接受三条路径都收到 `200 cleared:true`，清空草稿、切换会话再回来均不再复活；同时未处理的建议仍能跨会话保留。
+修复方式是新增同源 `POST /composer-predictions/dismiss`，请求体为 `{ sessionId, turn }`；宿主只清除与当前轮次完全匹配的 `ready` / `pending` 状态，客户端在显式结束建议的场景通知宿主（0.1.0 阶段包括接受、`Esc` 与开始输入；0.5.1 起添加附件不再隐藏建议；0.5.2 起开始输入/IME 组合不再通知，只有 `Tab` 接受、`Esc` 与发送阶段会结束当轮建议）。修复后重新启动隔离实例并复测：`Esc`、输入忽略、`Tab` 接受三条路径都收到 `200 cleared:true`，清空草稿、切换会话再回来均不再复活；同时未处理的建议仍能跨会话保留。
 
 ### Claude Style 兼容性修复与复测
 
@@ -134,6 +137,20 @@ node --test test/index.test.mjs
 - 干净构建隔离 E2E（端口 39126；DeepSeek-V4.1-Flash；复用 `ghost-bug-e2e` profile 与测试会话）：重启清理完 debug 日志的宿主后，打开已完成会话，3 秒出现 catch-up LLM 建议「数组和链表有什么区别？请一句话说明。」；通过真实文件输入同时附着 `note.txt`（47B）与 96×64 图片后，LLM 建议仍为 `visible=true`；鼠标点击输入框并输入「请用一句话」后，历史补全显示「解释什么是栈。」、提示 `Tab 填入 → 逐词`，两个附件仍在；按 `Tab` 后草稿变为「请用一句话解释什么是栈。」、ghost 隐藏、附件仍为 2 个且没有自动发送。截图见 [attachments-prediction.png](attachments-prediction.png) 与 [history-prefix-completion.png](history-prefix-completion.png)。
 - 调试期（同一逻辑、含 debug 日志的构建）也验证了：附件下按 `Tab` 接受 LLM 建议后草稿填入、附件不清空、不发送；点击发送后附件清空，下一轮 7 秒左右出现新 LLM 建议。清理 debug 后的最终构建未重复点击发送，仅验证以上静态/附件/Tab 路径。
 - 说明：测试中一次截图调用遇到 `PageUnresponsive` 15 秒超时，但页面 JavaScript 与 DOM 正常，稍后重试成功；该现象不影响插件逻辑。另一次失败是最终脚本最初输入了当前会话历史里不存在的「请只用一句」（实际历史句为「请用一句话解释什么是栈。」），因此没有补全，属于预期行为；改回真实前缀后通过。
+
+### 输入后删空恢复与 IME 处理修复（0.5.2）
+
+- 触发：用户反馈在输入框输入文字后再删掉，预测内容就不显示了（同时附上 0.5.1 修复前的重叠截图）。
+- 根因：客户端在 `draft !== ""` 时立即 `postDismiss` 并把当轮记为已忽略，删空后 `dismissedTurn` 仍挡住显示；另外 DSH 全选删除后草稿常残留 `"\n"`，旧的 `draft === ""` 可见性条件不成立。输入法组合开始也曾触发同一 dismiss。
+- 修复：新增 `isBlankDraft(draft)` 把空白/换行视作空草稿；LLM 建议与历史匹配都改用该判断；移除“编辑即 dismiss”的 effect（只保留发送/非普通输入阶段），仅 `Tab` 接受、`Esc` 仍结束当轮建议；IME 的 `compositionstart` 只临时隐藏（不 POST dismiss），组合结束/取消/失焦后复位并重新显示。宿主在 catch-up 成功找到活跃 session 后补发一次 `history`，修复页面重载时首个 history 快照为空导致前缀补全不出现的问题。
+- 自动化：`node --check index.js`、`node --check client.js` 通过；`node --test test/index.test.mjs` **30 项通过，0 项失败**（约 5.67 秒）。
+- 隔离环境与真实浏览器 E2E：临时 profile `ghost-reentry-e2e`，端口 39127，DeepSeek-V4.1-Flash，测试会话 `session-a7162549-01de-46cf-aea9-5f938d6c6801`（“一句话解释什么是栈”）。干净构建重启宿主后：
+  - 首次加载（未手动刷新）catch-up 出 LLM 建议 `那队列呢？也一句话解释下`；直接输入 `请用一句` 出现历史补全 `话解释什么是栈？`（`FIRST_LOAD_HISTORY_PASS=true`）。
+  - 删除历史前缀（`Ctrl+A`/`Backspace`）后草稿为 `"\n"`，LLM 建议恢复且文本不变（`CLEAR_RESTORES_LLM_PASS=true`）。
+  - 输入 `这个` 时建议暂时隐藏；清空后同一轮建议恢复，文本仍为 `那队列呢？也一句话解释下`（`TYPE_CLEAR_RESTORES_PASS=true`）。
+  - 恢复后按 `Tab`：草稿变为该建议、overlay 隐藏；清空后不再出现（`TAB_SETTLES_PASS=true`）。`Esc` 仍按显式忽略处理。
+  - 以上四项最终结果 `FINAL_RESULT={"p1":true,"p2":true,"p3":true,"p4":true}`。验证脚本与截图位于临时 `.ghost-research/`，不随仓库发布。
+- 未做真实输入法按键级 E2E：IME 路径由 `compositionstart`/`compositionend` 处理与静态回归测试覆盖，组合开始后不再发 dismiss，组合中 `Tab`/`→` 不接管；真实中文输入法按键序列未在浏览器自动化中逐键模拟。
 
 ## 已知边界与未覆盖项
 

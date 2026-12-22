@@ -2,10 +2,11 @@
  *
  * Renders a whisper-quiet next-message suggestion inside the empty composer.
  * It is only a preview: pressing Tab writes the suggestion into the real
- * draft through InputActions.setDraft (editable, unsent), and every other key
- * path (typing, IME, Escape, a new turn) dismisses it for good, including
- * across session switches and reloads. Attachments do not hide it. With no
- * suggestion, Tab and the native placeholder behave as usual.
+ * draft through InputActions.setDraft (editable, unsent). Typing or IME only
+ * hides the preview temporarily: erasing the draft brings the same suggestion
+ * back. Escape or submitting a new turn dismisses it for good. Attachments do
+ * not hide it. With no suggestion, Tab and the native placeholder behave as
+ * usual.
  */
 window.__ModuleLoader__.load({
   id: "dsh-composer-ghost-text",
@@ -228,6 +229,15 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * DSH's contenteditable editor can leave a newline (or other whitespace)
+     * behind after Select All + Backspace. Treat that as an empty composer so
+     * a previously shown prediction can return instead of staying hidden.
+     */
+    function isBlankDraft(draft) {
+      return typeof draft !== "string" || draft.replace(/[\s\u200b-\u200d\ufeff]/g, "").length === 0;
+    }
+
+    /**
      * Pick the best previous user message that literally starts with the
      * current draft. A literal prefix is deliberate: the real editor keeps
      * showing what was typed, and this overlay only draws the remaining
@@ -236,7 +246,7 @@ window.__ModuleLoader__.load({
      */
     function pickHistorySuggestion(history, draft) {
       if (!Array.isArray(history) || typeof draft !== "string") return "";
-      if (draft.trim() === "" || Array.from(draft).length < HISTORY_MIN_CHARS) return "";
+      if (isBlankDraft(draft) || Array.from(draft).length < HISTORY_MIN_CHARS) return "";
       const usable = [];
       const counts = new Map();
       let maxCount = 0;
@@ -478,6 +488,7 @@ window.__ModuleLoader__.load({
       const useInput = props.useInput;
       const draft = typeof useInput === "function" ? useInput((state) => state?.draft ?? "") : "";
       const phase = typeof useInput === "function" ? useInput((state) => state?.phase ?? "inert") : "inert";
+      const [composing, setComposing] = useState(false);
 
       const hostRef = useRef({});
       const rootRef = useRef(null);
@@ -618,25 +629,29 @@ window.__ModuleLoader__.load({
         };
       }, [sessionId]);
 
-      // A suggestion belongs to the turn that just completed. Editing the
-      // draft or submitting dismisses that turn's suggestion for good, even if
-      // the user later erases what they typed. Attachments deliberately do not
-      // dismiss it: a suggestion can still be useful for the attached work.
+      // A suggestion belongs to the turn that just completed. Submitting the
+      // draft settles that turn's suggestion for good. Merely editing the
+      // draft must NOT dismiss it: if the user erases what they typed, the
+      // same prediction should become visible again. Attachments deliberately
+      // do not dismiss it either; a suggestion can still be useful for the
+      // attached work.
       useEffect(() => {
         if (remote.sid !== sessionId || remote.turn === null || remote.turn === undefined) return;
-        if (draft !== "" || phase !== "plain") {
+        if (phase !== "plain" && phase !== "inert") {
           const turn = remote.turn;
           setDismissedTurn((previous) => (previous === turn ? previous : turn));
           postDismiss(sessionId, turn);
         }
-      }, [draft, phase, remote.sid, remote.turn, sessionId]);
+      }, [phase, remote.sid, remote.turn, sessionId]);
 
       const ready = remote.sid === sessionId && remote.status === "ready" && typeof remote.suggestion === "string";
+      const blankDraft = isBlankDraft(draft);
       const llmVisible = Boolean(
         styleReady &&
         ready &&
-        draft === "" &&
+        blankDraft &&
         phase === "plain" &&
+        !composing &&
         dismissedTurn !== remote.turn,
       );
       const historyCandidate =
@@ -644,7 +659,8 @@ window.__ModuleLoader__.load({
         historyState.sid === sessionId &&
         historyState.enabled &&
         phase === "plain" &&
-        draft !== "" &&
+        !composing &&
+        !blankDraft &&
         draft !== historyDismissedDraft
           ? pickHistorySuggestion(historyState.items, draft)
           : "";
@@ -725,6 +741,7 @@ window.__ModuleLoader__.load({
         draft,
         historyCandidate,
         phase,
+        composing,
       ]);
 
       // Tab is the only key that accepts. The capture-phase listener must run
@@ -740,14 +757,12 @@ window.__ModuleLoader__.load({
           const card = host && host.closest("[data-composer-card]");
           if (!card || !(target instanceof Node) || !card.contains(target)) return;
           composing = true;
+          setComposing(true);
           const current = stateRef.current;
-          if (current.visible) {
-            current.visible = false;
-            if (current.turn !== null && current.turn !== undefined) {
-              setDismissedTurn(current.turn);
-              postDismiss(current.sessionId, current.turn);
-            }
-          }
+          // Hide the preview while the IME owns the text. This is a transient
+          // guard only: cancelling or erasing the composition must not settle
+          // the turn's suggestion for good.
+          if (current.visible) current.visible = false;
         };
         const onCompositionEnd = (event) => {
           const target = event.target;
@@ -762,6 +777,7 @@ window.__ModuleLoader__.load({
               compositionEndTimer = null;
             }
             composing = false;
+            setComposing(false);
             return;
           }
           if (compositionEndTimer !== null) clearTimeout(compositionEndTimer);
@@ -770,6 +786,7 @@ window.__ModuleLoader__.load({
           compositionEndTimer = setTimeout(() => {
             compositionEndTimer = null;
             composing = false;
+            setComposing(false);
           }, 0);
         };
 
@@ -811,6 +828,8 @@ window.__ModuleLoader__.load({
             event.stopPropagation();
             event.stopImmediatePropagation();
             current.visible = false;
+            // Accepting a suggestion settles this turn: clearing the filled
+            // draft later must not bring the accepted suggestion back.
             if (current.turn !== null && current.turn !== undefined) {
               setDismissedTurn(current.turn);
               postDismiss(current.sessionId, current.turn);

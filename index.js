@@ -919,6 +919,11 @@ export function apply(ctx, config) {
       scheduleCatchUp(sessionId, attempt + 1);
       return;
     }
+    // The SSE stream sends its first history snapshot as soon as it connects.
+    // When a page reloads while the session is still being restored, that
+    // first snapshot can be empty. Now that the session is live, refresh the
+    // client's history so prefix completion works without another reload.
+    broadcastHistory(sessionId);
     let seq;
     try {
       seq = Number(session.seq);

@@ -195,6 +195,58 @@ test("client anchors history completion after the last glyph and does not gate s
   assert.doesNotMatch(client, /attachmentCount/);
 });
 
+test("client restores the suggestion after the draft is erased and treats whitespace-only drafts as empty", async () => {
+  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+
+  // DSH's contenteditable leaves a newline after Select All + Backspace.
+  const blankStart = client.indexOf("function isBlankDraft(draft)");
+  const blankEnd = client.indexOf("function pickHistorySuggestion", blankStart);
+  assert.ok(blankStart >= 0 && blankEnd > blankStart);
+  const blankSource = client.slice(blankStart, blankEnd);
+  assert.match(blankSource, /draft\.replace\(/);
+  assert.match(blankSource, /length === 0/);
+
+  // Editing text hides the LLM suggestion by CSS/visibility state only. The
+  // host dismissal effect must react to submission (phase), never to draft
+  // content; otherwise erasing the draft cannot bring the suggestion back.
+  const effectStart = client.indexOf("// A suggestion belongs to the turn");
+  const readyStart = client.indexOf("const ready =", effectStart);
+  assert.ok(effectStart >= 0 && readyStart > effectStart);
+  const effectSource = client.slice(effectStart, readyStart);
+  assert.doesNotMatch(effectSource, /draft !== ""/);
+  assert.doesNotMatch(effectSource, /\[draft,/);
+  assert.match(effectSource, /phase !== "plain" && phase !== "inert"/);
+
+  // An empty or whitespace-only draft counts as empty for the LLM preview.
+  const visibleStart = readyStart;
+  const ghostStart = client.indexOf("const ghostKind =", visibleStart);
+  assert.ok(ghostStart > visibleStart);
+  const visibleSource = client.slice(visibleStart, ghostStart);
+  assert.match(visibleSource, /const blankDraft = isBlankDraft\(draft\)/);
+  assert.match(visibleSource, /blankDraft &&\s*phase === "plain"/);
+
+  // Starting an IME composition only hides the preview transiently. It must
+  // not POST dismiss: cancelling or erasing an IME composition should bring
+  // the same prediction back. Escape and Tab remain explicit settlements.
+  const composeStart = client.indexOf("const onCompositionStart");
+  const keydownStart = client.indexOf("const onKeyDown =", composeStart);
+  const tabStart = client.indexOf('if (key === "Tab")', keydownStart);
+  const arrowStart = client.indexOf("// In-draft history completions", tabStart);
+  assert.ok(
+    composeStart >= 0 &&
+      keydownStart > composeStart &&
+      tabStart > keydownStart &&
+      arrowStart > tabStart,
+  );
+  const composeSource = client.slice(composeStart, keydownStart);
+  assert.doesNotMatch(composeSource, /postDismiss\(/);
+  const tabSource = client.slice(tabStart, arrowStart);
+  assert.match(tabSource, /postDismiss\(/);
+  const escapeStart = client.indexOf('if (key === "Escape")', tabStart - 2000);
+  assert.ok(escapeStart >= 0 && escapeStart < tabStart);
+  assert.match(client.slice(escapeStart, tabStart), /postDismiss\(/);
+});
+
 class FakeResponse extends EventEmitter {
   constructor() {
     super();
