@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
     const ROUTE = "/composer-predictions/events";
     const DISMISS_ROUTE = "/composer-predictions/dismiss";
     const SETTINGS_ROUTE = "/composer-predictions/settings";
+    const STATS_ROUTE = "/composer-predictions/stats";
     const STYLE_ID = "dsh-composer-ghost-text-style";
     const CARD_ATTR = "data-dsh-composer-prediction";
     const RECONNECT_STEPS = [1000, 2000, 4000, 8000];
@@ -50,6 +51,33 @@ window.__ModuleLoader__.load({
         "推理强度": "推理强度",
         "自动（推荐）": "自动（推荐）",
         "启用输入框预测": "启用输入框预测",
+        "预测模式": "预测模式",
+        "启用模型预测（关闭后仅保留本地历史补全）": "启用模型预测（关闭后仅保留本地历史补全）",
+        "关闭后不会为预测调用任何模型，只在你输入时从本会话历史中匹配补全。":
+          "关闭后不会为预测调用任何模型，只在你输入时从本会话历史中匹配补全。",
+        "预测上下文": "预测上下文",
+        "历史消息数（2–30）": "历史消息数（2–30）",
+        "上下文字符数（1000–30000）": "上下文字符数（1000–30000）",
+        "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。":
+          "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。",
+        "本机用量统计": "本机用量统计",
+        "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。":
+          "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。",
+        "已调用 {calls} 次 · 展示 {shown} 次 · 采纳 {accepted} 次 · 忽略/提交 {dismissed} 次":
+          "已调用 {calls} 次 · 展示 {shown} 次 · 采纳 {accepted} 次 · 忽略/提交 {dismissed} 次",
+        "Token：输入 {input} · 输出 {output} · 推理 {reasoning}":
+          "Token：输入 {input} · 输出 {output} · 推理 {reasoning}",
+        "缓存：读取 {read} · 写入 {write}": "缓存：读取 {read} · 写入 {write}",
+        "最近一次预测：{outcome} · {ms} ms": "最近一次预测：{outcome} · {ms} ms",
+        "刷新统计": "刷新统计",
+        "重置统计": "重置统计",
+        "已重置": "已重置",
+        "设置值无效：请检查历史消息数（2–30）和上下文字符数（1000–30000）。":
+          "设置值无效：请检查历史消息数（2–30）和上下文字符数（1000–30000）。",
+        "已展示": "已展示",
+        "空结果": "空结果",
+        "失败": "失败",
+        "已取消": "已取消",
         "保存设置": "保存设置",
         "保存中…": "保存中…",
         "已保存，下一条预测生效。": "已保存，下一条预测生效。",
@@ -80,6 +108,33 @@ window.__ModuleLoader__.load({
         "推理强度": "Reasoning effort",
         "自动（推荐）": "Auto (recommended)",
         "启用输入框预测": "Enable composer predictions",
+        "预测模式": "Prediction mode",
+        "启用模型预测（关闭后仅保留本地历史补全）": "Enable model prediction (off keeps local history completion only)",
+        "关闭后不会为预测调用任何模型，只在你输入时从本会话历史中匹配补全。":
+          "When off, no model is called for predictions; typing only matches completions from this session's history.",
+        "预测上下文": "Prediction context",
+        "历史消息数（2–30）": "History messages (2–30)",
+        "上下文字符数（1000–30000）": "Context characters (1000–30000)",
+        "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。":
+          "These control how much context each prediction may send: lower saves tokens, higher fits long conversations.",
+        "本机用量统计": "Local usage",
+        "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。":
+          "Counts accumulate from the current plugin process start, stay in local memory, and reset on restart.",
+        "已调用 {calls} 次 · 展示 {shown} 次 · 采纳 {accepted} 次 · 忽略/提交 {dismissed} 次":
+          "Calls {calls} · Shown {shown} · Accepted {accepted} · Dismissed/submitted {dismissed}",
+        "Token：输入 {input} · 输出 {output} · 推理 {reasoning}":
+          "Tokens: input {input} · output {output} · reasoning {reasoning}",
+        "缓存：读取 {read} · 写入 {write}": "Cache: read {read} · write {write}",
+        "最近一次预测：{outcome} · {ms} ms": "Last prediction: {outcome} · {ms} ms",
+        "刷新统计": "Refresh stats",
+        "重置统计": "Reset stats",
+        "已重置": "Reset.",
+        "设置值无效：请检查历史消息数（2–30）和上下文字符数（1000–30000）。":
+          "Invalid settings: check the history message count (2–30) and context characters (1000–30000).",
+        "已展示": "shown",
+        "空结果": "empty",
+        "失败": "failed",
+        "已取消": "cancelled",
         "保存设置": "Save settings",
         "保存中…": "Saving…",
         "已保存，下一条预测生效。": "Saved. The next prediction uses these settings.",
@@ -128,6 +183,14 @@ window.__ModuleLoader__.load({
 .dsh-cp-button:disabled{opacity:.55;cursor:not-allowed}
 .dsh-cp-status{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary,inherit)}
 .dsh-cp-error{font-size:12px;line-height:1.5;color:var(--dsw-alias-state-error-primary,#e5484d)}
+.dsh-cp-number-row{display:flex;gap:12px;flex-wrap:wrap}
+.dsh-cp-number{display:flex;flex:1 1 180px;flex-direction:column;gap:4px;min-width:0}
+.dsh-cp-number input{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.4));border-radius:6px;background:var(--dsw-alias-bg-layer-1,#f9f9f9);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px}
+.dsh-cp-number input:disabled{opacity:.55;cursor:not-allowed}
+.dsh-cp-stats{display:flex;flex-direction:column;gap:7px;box-sizing:border-box;padding:12px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.25));border-radius:8px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.04))}
+.dsh-cp-stats-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dsh-cp-stats-title{font-size:13px;font-weight:600;line-height:1.5}
+.dsh-cp-stats-line{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums}
 `;
 
     function ensureStyle() {
@@ -171,8 +234,9 @@ window.__ModuleLoader__.load({
      * state already hides it immediately; clearing the host state keeps it gone
      * after a remount, reload, or reconnect.
      */
-    function postDismiss(sessionId, turn) {
+    function postDismiss(sessionId, turn, outcome = "dismissed") {
       if (!sessionId || typeof turn !== "number") return;
+      const normalizedOutcome = outcome === "accepted" ? "accepted" : "dismissed";
       const key = `${sessionId}\u0000${turn}`;
       let entry = dismissals.get(key);
       if (entry && (entry.done || entry.inFlight)) return;
@@ -199,7 +263,7 @@ window.__ModuleLoader__.load({
             credentials: "same-origin",
             cache: "no-store",
             keepalive: true,
-            body: JSON.stringify({ sessionId, turn }),
+            body: JSON.stringify({ sessionId, turn, outcome: normalizedOutcome }),
           });
           ok = response.ok;
         } catch {
@@ -640,7 +704,7 @@ window.__ModuleLoader__.load({
         if (phase !== "plain" && phase !== "inert") {
           const turn = remote.turn;
           setDismissedTurn((previous) => (previous === turn ? previous : turn));
-          postDismiss(sessionId, turn);
+          postDismiss(sessionId, turn, "dismissed");
         }
       }, [phase, remote.sid, remote.turn, sessionId]);
 
@@ -800,7 +864,7 @@ window.__ModuleLoader__.load({
             if (current.kind === "history") setHistoryDismissedDraft(current.draft);
             if (current.turn !== null && current.turn !== undefined) {
               setDismissedTurn(current.turn);
-              postDismiss(current.sessionId, current.turn);
+              postDismiss(current.sessionId, current.turn, "dismissed");
             }
             return;
           }
@@ -832,7 +896,14 @@ window.__ModuleLoader__.load({
             // draft later must not bring the accepted suggestion back.
             if (current.turn !== null && current.turn !== undefined) {
               setDismissedTurn(current.turn);
-              postDismiss(current.sessionId, current.turn);
+              // Only accepting the model's own suggestion counts as an
+              // "accepted" prediction; filling a local history completion
+              // clears the pending model suggestion as a dismissal.
+              postDismiss(
+                current.sessionId,
+                current.turn,
+                current.kind === "history" ? "dismissed" : "accepted",
+              );
             }
             try {
               actionsRef.current?.setDraft?.(text);
@@ -962,21 +1033,40 @@ window.__ModuleLoader__.load({
       return provider && model ? `${provider}\u0000${model}` : "";
     }
 
+    function fillTemplate(template, values) {
+      let text = String(template);
+      for (const [key, value] of Object.entries(values)) {
+        text = text.split(`{${key}}`).join(String(value));
+      }
+      return text;
+    }
+
+    function statisticalNumber(value) {
+      const number = Number(value);
+      return Number.isFinite(number) && number > 0 ? Math.round(number).toLocaleString("en-US") : "0";
+    }
+
     function SettingsSection(props) {
       ensureStyle();
       const t = makeTranslator(props.t);
       const [loading, setLoading] = useState(true);
       const [saving, setSaving] = useState(false);
+      const [refreshingStats, setRefreshingStats] = useState(false);
+      const [resettingStats, setResettingStats] = useState(false);
       const [options, setOptions] = useState([]);
       const [loadFailed, setLoadFailed] = useState(false);
       const [catalogWarning, setCatalogWarning] = useState(0);
       const [reloadKey, setReloadKey] = useState(0);
       const [settings, setSettings] = useState({
         enabled: true,
+        llmEnabled: true,
         provider: "",
         model: "",
         reasoningEffort: "auto",
+        contextMessages: 14,
+        contextChars: 12_000,
       });
+      const [stats, setStats] = useState(null);
       const [notice, setNotice] = useState("");
       const [error, setError] = useState("");
 
@@ -997,12 +1087,16 @@ window.__ModuleLoader__.load({
             setOptions(Array.isArray(data.options) ? data.options : []);
             setCatalogWarning(Number.isFinite(data.catalogWarning) ? data.catalogWarning : 0);
             const next = data.settings || {};
+            setStats(data.stats && typeof data.stats === "object" ? data.stats : null);
             setSettings({
               enabled: next.enabled !== false,
+              llmEnabled: next.llmEnabled !== false,
               provider: typeof next.provider === "string" ? next.provider : "",
               model: typeof next.model === "string" ? next.model : "",
               reasoningEffort:
                 typeof next.reasoningEffort === "string" ? next.reasoningEffort : "auto",
+              contextMessages: Number.isFinite(next.contextMessages) ? next.contextMessages : 14,
+              contextChars: Number.isFinite(next.contextChars) ? next.contextChars : 12_000,
             });
             setLoadFailed(false);
             setError("");
@@ -1080,6 +1174,22 @@ window.__ModuleLoader__.load({
         setSettings((previous) => ({ ...previous, enabled: event.target.checked }));
       };
 
+      const changeLlmEnabled = (event) => {
+        setNotice("");
+        setError("");
+        setSettings((previous) => ({ ...previous, llmEnabled: event.target.checked }));
+      };
+
+      const changeContextNumber = (field) => (event) => {
+        setNotice("");
+        setError("");
+        const value = Number(event.target.value);
+        setSettings((previous) => ({
+          ...previous,
+          [field]: Number.isFinite(value) ? value : 0,
+        }));
+      };
+
       const changeModel = (event) => {
         setNotice("");
         setError("");
@@ -1111,6 +1221,45 @@ window.__ModuleLoader__.load({
         setSettings((previous) => ({ ...previous, reasoningEffort: event.target.value }));
       };
 
+      const refreshStats = async () => {
+        if (refreshingStats || resettingStats) return;
+        setRefreshingStats(true);
+        setError("");
+        try {
+          const response = await fetch(SETTINGS_ROUTE, {
+            credentials: "same-origin",
+            cache: "no-store",
+          });
+          const data = await response.json().catch(() => null);
+          if (response.ok && data?.stats) setStats(data.stats);
+        } catch {
+          // Keep the last known numbers; the next settings reload retries.
+        } finally {
+          setRefreshingStats(false);
+        }
+      };
+
+      const resetStats = async () => {
+        if (resettingStats || refreshingStats) return;
+        setResettingStats(true);
+        setError("");
+        try {
+          const response = await fetch(STATS_ROUTE, {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+          });
+          const data = await response.json().catch(() => null);
+          if (!response.ok || !data?.stats) throw new Error(`stats reset failed (${response.status})`);
+          setStats(data.stats);
+          setNotice(t("已重置"));
+        } catch {
+          setError(t("保存失败，请稍后重试。"));
+        } finally {
+          setResettingStats(false);
+        }
+      };
+
       const save = async () => {
         if (saving) return;
         setSaving(true);
@@ -1128,16 +1277,27 @@ window.__ModuleLoader__.load({
           if (response.status === 400 && data?.error === "unsupported-reasoning-effort") {
             throw new Error("unsupported-reasoning-effort");
           }
+          if (response.status === 400 && data?.error === "invalid-settings") {
+            throw new Error("invalid-settings");
+          }
           if (!response.ok || !data?.ok) throw new Error(`settings save failed (${response.status})`);
+          if (data.stats && typeof data.stats === "object") setStats(data.stats);
           if (data.settings) {
             setSettings({
               enabled: data.settings.enabled !== false,
+              llmEnabled: data.settings.llmEnabled !== false,
               provider: typeof data.settings.provider === "string" ? data.settings.provider : "",
               model: typeof data.settings.model === "string" ? data.settings.model : "",
               reasoningEffort:
                 typeof data.settings.reasoningEffort === "string"
                   ? data.settings.reasoningEffort
                   : "auto",
+              contextMessages: Number.isFinite(data.settings.contextMessages)
+                ? data.settings.contextMessages
+                : 14,
+              contextChars: Number.isFinite(data.settings.contextChars)
+                ? data.settings.contextChars
+                : 12_000,
             });
           }
           setNotice(t("已保存，下一条预测生效。"));
@@ -1146,7 +1306,9 @@ window.__ModuleLoader__.load({
             t(
               saveError instanceof Error && saveError.message === "unsupported-reasoning-effort"
                 ? "所选模型不支持该推理强度，请改选“自动”或其他档位。"
-                : "保存失败，请稍后重试。",
+                : saveError instanceof Error && saveError.message === "invalid-settings"
+                  ? "设置值无效：请检查历史消息数（2–30）和上下文字符数（1000–30000）。"
+                  : "保存失败，请稍后重试。",
             ),
           );
         } finally {
@@ -1227,6 +1389,22 @@ window.__ModuleLoader__.load({
           h("span", null, t("启用输入框预测")),
         ),
         h(
+          "label",
+          { className: "dsh-cp-check" },
+          h("input", {
+            type: "checkbox",
+            checked: settings.llmEnabled,
+            onChange: changeLlmEnabled,
+            disabled: saving || !settings.enabled,
+          }),
+          h("span", null, t("启用模型预测（关闭后仅保留本地历史补全）")),
+        ),
+        h(
+          "p",
+          { className: "dsh-cp-hintline" },
+          t("关闭后不会为预测调用任何模型，只在你输入时从本会话历史中匹配补全。"),
+        ),
+        h(
           "div",
           { className: "dsh-cp-field" },
           h("label", { className: "dsh-cp-field-label", htmlFor: "dsh-cp-model" }, t("预测模型")),
@@ -1285,6 +1463,135 @@ window.__ModuleLoader__.load({
             t("自动：优先中档，其次低档，跳过关闭档；固定模型不支持所选档位时也会自动适配。"),
           ),
         ),
+        h(
+          "div",
+          { className: "dsh-cp-field" },
+          h("div", { className: "dsh-cp-field-label" }, t("预测上下文")),
+          h(
+            "div",
+            { className: "dsh-cp-number-row" },
+            h(
+              "label",
+              { className: "dsh-cp-number" },
+              h("span", { className: "dsh-cp-hintline" }, t("历史消息数（2–30）")),
+              h("input", {
+                id: "dsh-cp-context-messages",
+                type: "number",
+                min: 2,
+                max: 30,
+                step: 1,
+                value: settings.contextMessages,
+                onChange: changeContextNumber("contextMessages"),
+                disabled: saving,
+              }),
+            ),
+            h(
+              "label",
+              { className: "dsh-cp-number" },
+              h("span", { className: "dsh-cp-hintline" }, t("上下文字符数（1000–30000）")),
+              h("input", {
+                id: "dsh-cp-context-chars",
+                type: "number",
+                min: 1000,
+                max: 30000,
+                step: 1000,
+                value: settings.contextChars,
+                onChange: changeContextNumber("contextChars"),
+                disabled: saving,
+              }),
+            ),
+          ),
+          h(
+            "div",
+            { className: "dsh-cp-hintline" },
+            t("这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。"),
+          ),
+        ),
+        stats
+          ? h(
+              "div",
+              { className: "dsh-cp-stats", role: "group", "aria-label": t("本机用量统计") },
+              h(
+                "div",
+                { className: "dsh-cp-stats-head" },
+                h("span", { className: "dsh-cp-stats-title" }, t("本机用量统计")),
+                h(
+                  "div",
+                  { className: "dsh-cp-actions" },
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dsh-cp-button",
+                      onClick: refreshStats,
+                      disabled: refreshingStats || resettingStats,
+                    },
+                    refreshingStats ? t("加载中…") : t("刷新统计"),
+                  ),
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dsh-cp-button",
+                      onClick: resetStats,
+                      disabled: refreshingStats || resettingStats,
+                    },
+                    resettingStats ? t("保存中…") : t("重置统计"),
+                  ),
+                ),
+              ),
+              h(
+                "span",
+                { className: "dsh-cp-stats-line" },
+                fillTemplate(
+                  t("已调用 {calls} 次 · 展示 {shown} 次 · 采纳 {accepted} 次 · 忽略/提交 {dismissed} 次"),
+                  {
+                    calls: statisticalNumber(stats.calls),
+                    shown: statisticalNumber(stats.shown),
+                    accepted: statisticalNumber(stats.accepted),
+                    dismissed: statisticalNumber(stats.dismissed),
+                  },
+                ),
+              ),
+              h(
+                "span",
+                { className: "dsh-cp-stats-line" },
+                fillTemplate(t("Token：输入 {input} · 输出 {output} · 推理 {reasoning}"), {
+                  input: statisticalNumber(stats.inputTokens),
+                  output: statisticalNumber(stats.outputTokens),
+                  reasoning: statisticalNumber(stats.reasoningTokens),
+                }),
+              ),
+              h(
+                "span",
+                { className: "dsh-cp-stats-line" },
+                fillTemplate(t("缓存：读取 {read} · 写入 {write}"), {
+                  read: statisticalNumber(stats.cacheReadTokens),
+                  write: statisticalNumber(stats.cacheWriteTokens),
+                }),
+              ),
+              stats.last
+                ? h(
+                    "span",
+                    { className: "dsh-cp-stats-line" },
+                    fillTemplate(t("最近一次预测：{outcome} · {ms} ms"), {
+                      outcome: {
+                        shown: t("已展示"),
+                        empty: t("空结果"),
+                        failed: t("失败"),
+                        cancelled: t("已取消"),
+                      }[stats.last.outcome] || String(stats.last.outcome || "—"),
+                      ms: statisticalNumber(stats.last.latencyMs),
+                    }),
+                  )
+                : null,
+              h(
+                "span",
+                { className: "dsh-cp-note" },
+                t("统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。"),
+              ),
+            )
+          : null,
         h(
           "div",
           { className: "dsh-cp-actions" },

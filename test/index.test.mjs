@@ -19,6 +19,7 @@ import {
   ROUTE,
   sanitizeSuggestion,
   SETTINGS_ROUTE,
+  STATS_ROUTE,
   validatePredictionSettingsInput,
 } from "../index.js";
 
@@ -88,6 +89,20 @@ test("buildTranscript bounds message count and total characters from the tail", 
   assert.match(transcript, /Assistant:\nmessage-29/);
   assert.doesNotMatch(transcript, /message-0 /);
   assert.ok(transcript.length > 0);
+
+  const shortMessages = Array.from({ length: 8 }, (_, index) => ({
+    role: index % 2 === 0 ? "user" : "assistant",
+    content: text(`m${index}`),
+  }));
+  assert.equal(
+    buildTranscript(shortMessages, { maxMessages: 4, maxContextChars: 1000 }),
+    "User:\nm4\n\nAssistant:\nm5\n\nUser:\nm6\n\nAssistant:\nm7",
+  );
+  assert.equal(
+    buildTranscript(shortMessages, { maxMessages: 1, maxContextChars: 1 }),
+    "User:\nm6\n\nAssistant:\nm7",
+    "out-of-range budget options clamp to the safe minimums",
+  );
 });
 
 test("choosePredictionReasoning enables a light thinking level instead of off", () => {
@@ -245,6 +260,21 @@ test("client restores the suggestion after the draft is erased and treats whites
   const escapeStart = client.indexOf('if (key === "Escape")', tabStart - 2000);
   assert.ok(escapeStart >= 0 && escapeStart < tabStart);
   assert.match(client.slice(escapeStart, tabStart), /postDismiss\(/);
+});
+
+test("client settings expose prediction mode, context limits, usage stats, and outcome tracking", async () => {
+  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+  assert.match(client, /const STATS_ROUTE = "\/composer-predictions\/stats"/);
+  assert.match(client, /outcome: normalizedOutcome/);
+  assert.match(client, /current\.kind === "history" \? "dismissed" : "accepted"/);
+  assert.match(client, /settings\.llmEnabled/);
+  assert.match(client, /settings\.contextMessages/);
+  assert.match(client, /settings\.contextChars/);
+  assert.match(client, /本机用量统计/);
+  assert.match(client, /onClick: refreshStats/);
+  assert.match(client, /onClick: resetStats/);
+  assert.match(client, /刷新统计/);
+  assert.match(client, /重置统计/);
 });
 
 class FakeResponse extends EventEmitter {
@@ -456,33 +486,80 @@ test("configured route and reasoning override the active conversation defaults",
 test("settings values read volatile config nodes and reject malformed updates", () => {
   const config = {
     enabled: { get: () => false },
+    llmEnabled: { get: () => false },
     provider: { get: () => "  my-provider  " },
     model: { get: () => "my-model" },
     reasoningEffort: { get: () => "high" },
+    contextMessages: { get: () => 8 },
+    contextChars: { get: () => 6_000 },
   };
   assert.deepEqual(readPredictionSettings(config), {
     enabled: false,
+    llmEnabled: false,
     provider: "my-provider",
     model: "my-model",
     reasoningEffort: "high",
+    contextMessages: 8,
+    contextChars: 6_000,
   });
   assert.deepEqual(readPredictionSettings(undefined), {
     enabled: true,
+    llmEnabled: true,
     provider: "",
     model: "",
     reasoningEffort: "auto",
+    contextMessages: 14,
+    contextChars: 12_000,
   });
-  assert.equal(validatePredictionSettingsInput({ enabled: true, provider: "", model: "m", reasoningEffort: "auto" }), null);
-  assert.equal(validatePredictionSettingsInput({ enabled: true, provider: "p", model: "m", reasoningEffort: "turbo" }), null);
+  const valid = {
+    enabled: true,
+    llmEnabled: true,
+    provider: "",
+    model: "",
+    reasoningEffort: "auto",
+    contextMessages: 14,
+    contextChars: 12_000,
+  };
+  assert.equal(validatePredictionSettingsInput({ ...valid, model: "m" }), null);
+  assert.equal(validatePredictionSettingsInput({ ...valid, reasoningEffort: "turbo" }), null);
+  assert.equal(validatePredictionSettingsInput({ ...valid, llmEnabled: "yes" }), null);
+  assert.equal(validatePredictionSettingsInput({ ...valid, contextMessages: 1 }), null);
+  assert.equal(validatePredictionSettingsInput({ ...valid, contextMessages: 31 }), null);
+  assert.equal(validatePredictionSettingsInput({ ...valid, contextMessages: 14.5 }), null);
+  assert.equal(validatePredictionSettingsInput({ ...valid, contextChars: 999 }), null);
+  assert.equal(validatePredictionSettingsInput({ ...valid, contextChars: 30_001 }), null);
   assert.deepEqual(
-    validatePredictionSettingsInput({ enabled: true, provider: " p ", model: " m ", reasoningEffort: "high" }),
-    { enabled: true, provider: "p", model: "m", reasoningEffort: "high" },
+    validatePredictionSettingsInput({
+      ...valid,
+      provider: " p ",
+      model: " m ",
+      reasoningEffort: "high",
+      contextMessages: 8,
+      contextChars: 6_000,
+    }),
+    {
+      enabled: true,
+      llmEnabled: true,
+      provider: "p",
+      model: "m",
+      reasoningEffort: "high",
+      contextMessages: 8,
+      contextChars: 6_000,
+    },
   );
 });
 
 test("settings route reads the model catalog and saves volatile config through configEditor", async () => {
   const routes = new Map();
-  const config = { enabled: true, provider: "", model: "", reasoningEffort: "auto" };
+  const config = {
+    enabled: true,
+    llmEnabled: true,
+    provider: "",
+    model: "",
+    reasoningEffort: "auto",
+    contextMessages: 14,
+    contextChars: 12_000,
+  };
   const entry = { id: "include:composer-predictions", patchId: "composer-predictions" };
   const edits = [];
   const editor = {
@@ -541,17 +618,48 @@ test("settings route reads the model catalog and saves volatile config through c
   );
 
   response = new FakeResponse();
-  const body = JSON.stringify({ enabled: false, provider: "p1", model: "m1", reasoningEffort: "high" });
+  const body = JSON.stringify({
+    enabled: false,
+    llmEnabled: true,
+    provider: "p1",
+    model: "m1",
+    reasoningEffort: "high",
+    contextMessages: 8,
+    contextChars: 6_000,
+  });
   await handler(fakeRequest("POST", SETTINGS_ROUTE, body), response);
   assert.equal(response.statusCode, 200);
   data = JSON.parse(response.body);
-  assert.deepEqual(data.settings, { enabled: false, provider: "p1", model: "m1", reasoningEffort: "high" });
+  assert.deepEqual(data.settings, {
+    enabled: false,
+    llmEnabled: true,
+    provider: "p1",
+    model: "m1",
+    reasoningEffort: "high",
+    contextMessages: 8,
+    contextChars: 6_000,
+  });
   assert.equal(edits.length, 1);
   assert.equal(edits[0], entry);
   assert.deepEqual(config, data.settings);
 
   response = new FakeResponse();
-  await handler(fakeRequest("POST", SETTINGS_ROUTE, JSON.stringify({ enabled: true, provider: "p1", model: "", reasoningEffort: "auto" })), response);
+  await handler(
+    fakeRequest(
+      "POST",
+      SETTINGS_ROUTE,
+      JSON.stringify({
+        enabled: true,
+        llmEnabled: true,
+        provider: "p1",
+        model: "",
+        reasoningEffort: "auto",
+        contextMessages: 14,
+        contextChars: 12_000,
+      }),
+    ),
+    response,
+  );
   assert.equal(response.statusCode, 400);
 
   response = new FakeResponse();
@@ -599,6 +707,7 @@ test("all host HTTP routes require authentication at the web-server boundary", (
       [DISMISS_ROUTE, "exact", "required"],
       [ROUTE, "exact", "required"],
       [SETTINGS_ROUTE, "exact", "required"],
+      [STATS_ROUTE, "exact", "required"],
     ].sort(),
   );
 });
@@ -658,10 +767,26 @@ function predictionHarness({ config, prepareCall, history, agentState, sessionIn
       );
       return response;
     },
-    async dismiss(turn) {
+    async dismiss(turn, outcome) {
       const response = new FakeResponse();
-      const body = JSON.stringify({ sessionId: session.id, turn });
+      const body = JSON.stringify({
+        sessionId: session.id,
+        turn,
+        ...(outcome === undefined ? {} : { outcome }),
+      });
       await routes.get(DISMISS_ROUTE).handler(fakeRequest("POST", DISMISS_ROUTE, body), response);
+      return JSON.parse(response.body);
+    },
+    async getSettings() {
+      const response = new FakeResponse();
+      await routes.get(SETTINGS_ROUTE).handler(fakeRequest("GET", SETTINGS_ROUTE), response);
+      assert.equal(response.statusCode, 200);
+      return JSON.parse(response.body);
+    },
+    async resetStats() {
+      const response = new FakeResponse();
+      await routes.get(STATS_ROUTE).handler(fakeRequest("POST", STATS_ROUTE), response);
+      assert.equal(response.statusCode, 200);
       return JSON.parse(response.body);
     },
     emitCompleted(turn = 1) {
@@ -952,6 +1077,205 @@ test("catch-up retries while an old session's event log is still empty", async (
       suggestion: "继续下一步",
       turn: 1,
     });
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("prediction statistics track token usage and accepted/dismissed outcomes; reset clears them", async () => {
+  let calls = 0;
+  const harness = predictionHarness({
+    config: {
+      enabled: true,
+      llmEnabled: true,
+      provider: "",
+      model: "",
+      reasoningEffort: "auto",
+      contextMessages: 14,
+      contextChars: 12_000,
+    },
+    prepareCall(route) {
+      calls += 1;
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream() {
+          return (async function* () {
+            yield { type: "text-delta", text: "下一步" };
+            yield {
+              type: "usage",
+              usage: {
+                inputTokens: 123,
+                outputTokens: 45,
+                reasoningTokens: 7,
+                cacheReadTokens: 30,
+                cacheWriteTokens: 5,
+              },
+            };
+            yield { type: "finish", reason: { kind: "stop" } };
+          })();
+        },
+      });
+    },
+  });
+  try {
+    harness.emitCompleted(1);
+    await waitFor(() => stateEvents(harness.eventsResponse).some((event) => event.status === "ready"));
+    let data = await harness.getSettings();
+    assert.equal(data.stats.calls, 1);
+    assert.equal(data.stats.shown, 1);
+    assert.equal(data.stats.inputTokens, 123);
+    assert.equal(data.stats.outputTokens, 45);
+    assert.equal(data.stats.reasoningTokens, 7);
+    assert.equal(data.stats.cacheReadTokens, 30);
+    assert.equal(data.stats.cacheWriteTokens, 5);
+    assert.equal(data.stats.last.outcome, "shown");
+    assert.equal(data.stats.last.inputTokens, 123);
+    assert.ok(data.stats.last.latencyMs >= 0);
+
+    await harness.dismiss(1, "accepted");
+    data = await harness.getSettings();
+    assert.equal(data.stats.accepted, 1);
+    assert.equal(data.stats.dismissed, 0);
+
+    harness.emitCompleted(2);
+    await waitFor(() => {
+      const last = stateEvents(harness.eventsResponse).at(-1);
+      return last?.status === "ready" && last.turn === 2;
+    });
+    await harness.dismiss(2, "dismissed");
+    // A duplicate dismiss for an already-cleared turn must not count again.
+    await harness.dismiss(2, "accepted");
+    data = await harness.getSettings();
+    assert.equal(data.stats.calls, 2);
+    assert.equal(data.stats.accepted, 1);
+    assert.equal(data.stats.dismissed, 1);
+
+    const reset = await harness.resetStats();
+    assert.equal(reset.ok, true);
+    assert.equal(reset.stats.calls, 0);
+    assert.equal(reset.stats.accepted, 0);
+    assert.equal(reset.stats.dismissed, 0);
+    assert.equal(reset.stats.last, null);
+    data = await harness.getSettings();
+    assert.equal(data.stats.calls, 0);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("turning model predictions off keeps local history available and starts no model calls", async () => {
+  let calls = 0;
+  const harness = predictionHarness({
+    config: {
+      enabled: true,
+      llmEnabled: false,
+      provider: "",
+      model: "",
+      reasoningEffort: "auto",
+      contextMessages: 14,
+      contextChars: 12_000,
+    },
+    prepareCall() {
+      calls += 1;
+      return new Promise(() => {});
+    },
+  });
+  try {
+    const messages = harness.eventsResponse.body
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    const history = messages.find((message) => message.type === "history");
+    assert.equal(history.enabled, true);
+    assert.deepEqual(history.items, ["do the thing"]);
+
+    harness.emitCompleted(1);
+    await sleep(420);
+    assert.equal(calls, 0);
+    assert.deepEqual(stateEvents(harness.eventsResponse).at(-1), {
+      type: "state",
+      status: "idle",
+      suggestion: null,
+      turn: null,
+    });
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("disconnecting the last composer cancels its in-flight call and a reconnect retries it", async () => {
+  let prepareCalls = 0;
+  let firstAborted = false;
+  let resolveStarted;
+  const started = new Promise((resolve) => {
+    resolveStarted = resolve;
+  });
+  const harness = predictionHarness({
+    config: {
+      enabled: true,
+      llmEnabled: true,
+      provider: "",
+      model: "",
+      reasoningEffort: "auto",
+      contextMessages: 14,
+      contextChars: 12_000,
+    },
+    history: catchUpHistory(),
+    prepareCall(route, signal) {
+      prepareCalls += 1;
+      if (prepareCalls === 1) {
+        return Promise.resolve({
+          config: { provider: route.provider, model: route.model },
+          stream() {
+            return (async function* () {
+              resolveStarted();
+              if (!signal.aborted) {
+                await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+              }
+              firstAborted = signal.aborted;
+            })();
+          },
+        });
+      }
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream() {
+          return (async function* () {
+            yield { type: "text-delta", text: "重试成功" };
+            yield { type: "usage", usage: { inputTokens: 10, outputTokens: 2 } };
+            yield { type: "finish", reason: { kind: "stop" } };
+          })();
+        },
+      });
+    },
+  });
+  try {
+    await Promise.race([
+      started,
+      sleep(2_000).then(() => {
+        assert.fail("the first prediction call never started");
+      }),
+    ]);
+    assert.equal(prepareCalls, 1);
+
+    harness.eventsResponse.end();
+    await waitFor(() => firstAborted, 1_000);
+
+    const reopened = harness.openEvents();
+    await waitFor(() => stateEvents(reopened).some((event) => event.status === "ready"), 2_500);
+    assert.equal(prepareCalls, 2);
+    assert.deepEqual(stateEvents(reopened).at(-1), {
+      type: "state",
+      status: "ready",
+      suggestion: "重试成功",
+      turn: 1,
+    });
+    const data = await harness.getSettings();
+    assert.equal(data.stats.calls, 2);
+    assert.equal(data.stats.cancelled, 1);
+    assert.equal(data.stats.shown, 1);
+    assert.equal(data.stats.inputTokens, 10);
+    assert.equal(data.stats.outputTokens, 2);
   } finally {
     harness.cleanup();
   }

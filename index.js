@@ -19,14 +19,20 @@ export const inject = [
 export const ROUTE = "/composer-predictions/events";
 export const DISMISS_ROUTE = "/composer-predictions/dismiss";
 export const SETTINGS_ROUTE = "/composer-predictions/settings";
+export const STATS_ROUTE = "/composer-predictions/stats";
 
 export const PREDICTION_DEFAULTS = Object.freeze({
   enabled: true,
+  llmEnabled: true,
   provider: "",
   model: "",
   reasoningEffort: "auto",
+  contextMessages: 14,
+  contextChars: 12_000,
 });
 export const REASONING_EFFORT_CHOICES = ["auto", "off", "minimal", "low", "medium", "high", "xhigh", "max"];
+export const CONTEXT_MESSAGE_RANGE = Object.freeze({ min: 2, max: 30 });
+export const CONTEXT_CHAR_RANGE = Object.freeze({ min: 1_000, max: 30_000 });
 
 const START_DELAY_MS = 250;
 const HEARTBEAT_MS = 20_000;
@@ -36,9 +42,7 @@ const MAX_SETTINGS_BODY_BYTES = 16_384;
 const MAX_PROVIDER_CHARS = 128;
 const MAX_MODEL_CHARS = 256;
 const MAX_TOKENS = 2_048;
-const MAX_CONTEXT_CHARS = 12_000;
 const MAX_MESSAGE_CHARS = 2_400;
-const MAX_MESSAGES = 14;
 const MAX_SUGGESTION_CHARS = 120;
 const CATALOG_TIMEOUT_MS = 2_500;
 const CATALOG_CACHE_TTL_MS = 60_000;
@@ -99,6 +103,11 @@ export const Config =
           .default(PREDICTION_DEFAULTS.enabled)
           .description("Show next-message predictions in the composer")
           .volatile(),
+        llmEnabled: schema
+          .boolean()
+          .default(PREDICTION_DEFAULTS.llmEnabled)
+          .description("Use a model for empty-composer predictions; turn off for local history completion only")
+          .volatile(),
         provider: schema
           .string()
           .default(PREDICTION_DEFAULTS.provider)
@@ -113,6 +122,16 @@ export const Config =
           .string()
           .default(PREDICTION_DEFAULTS.reasoningEffort)
           .description("Reasoning effort for predictions: auto, off, minimal, low, medium, high, xhigh, max")
+          .volatile(),
+        contextMessages: schema
+          .number()
+          .default(PREDICTION_DEFAULTS.contextMessages)
+          .description("Number of recent messages included in a prediction prompt (2-30)")
+          .volatile(),
+        contextChars: schema
+          .number()
+          .default(PREDICTION_DEFAULTS.contextChars)
+          .description("Maximum transcript characters included in a prediction prompt (1000-30000)")
           .volatile(),
       })
     : undefined;
@@ -175,15 +194,33 @@ export function extractUserHistory(messages, { limit = MAX_HISTORY_ENTRIES } = {
   return items.slice(start);
 }
 
+function boundedInteger(value, fallback, min, max) {
+  const number = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(number)));
+}
+
 /**
  * Tail-first, bounded transcript of user/assistant text. Keeping the newest
  * messages is what matters for predicting the next move; older context is
  * dropped first when the character budget is tight.
  */
-export function buildTranscript(messages) {
+export function buildTranscript(messages, options = {}) {
   if (!Array.isArray(messages)) return "";
+  const maxMessages = boundedInteger(
+    options?.maxMessages,
+    PREDICTION_DEFAULTS.contextMessages,
+    CONTEXT_MESSAGE_RANGE.min,
+    CONTEXT_MESSAGE_RANGE.max,
+  );
+  const maxContextChars = boundedInteger(
+    options?.maxContextChars,
+    PREDICTION_DEFAULTS.contextChars,
+    CONTEXT_CHAR_RANGE.min,
+    CONTEXT_CHAR_RANGE.max,
+  );
   const entries = [];
-  for (let index = messages.length - 1; index >= 0 && entries.length < MAX_MESSAGES; index -= 1) {
+  for (let index = messages.length - 1; index >= 0 && entries.length < maxMessages; index -= 1) {
     const message = messages[index];
     if (!message || (message.role !== "user" && message.role !== "assistant")) continue;
     let text = extractText(message.content).trim();
@@ -198,13 +235,13 @@ export function buildTranscript(messages) {
   let text = entries
     .map((entry) => `${entry.role === "user" ? "User" : "Assistant"}:\n${entry.text}`)
     .join("\n\n");
-  while (text.length > MAX_CONTEXT_CHARS && entries.length > 1) {
+  while (text.length > maxContextChars && entries.length > 1) {
     entries.shift();
     text = entries
       .map((entry) => `${entry.role === "user" ? "User" : "Assistant"}:\n${entry.text}`)
       .join("\n\n");
   }
-  if (text.length > MAX_CONTEXT_CHARS) text = text.slice(-MAX_CONTEXT_CHARS);
+  if (text.length > maxContextChars) text = text.slice(-maxContextChars);
   return text;
 }
 
@@ -256,6 +293,31 @@ export function sanitizeSuggestion(raw) {
     text = characters.slice(0, MAX_SUGGESTION_CHARS).join("").trimEnd();
   }
   return text;
+}
+
+/**
+ * Small, in-memory usage ledger for this Host process. It answers "how many
+ * calls, how much token usage, how often are suggestions accepted?" in the
+ * settings page without sending any telemetry anywhere.
+ */
+export function createPredictionStats(now = Date.now()) {
+  return {
+    since: now,
+    updatedAt: now,
+    calls: 0,
+    shown: 0,
+    empty: 0,
+    failed: 0,
+    cancelled: 0,
+    accepted: 0,
+    dismissed: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    reasoningTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    last: null,
+  };
 }
 
 /**
@@ -325,9 +387,12 @@ function readSettingValue(config, key) {
 /** Read plain values or volatile schema nodes from the plugin configuration. */
 export function readPredictionSettings(config) {
   const enabled = readSettingValue(config, "enabled");
+  const llmEnabled = readSettingValue(config, "llmEnabled");
   const rawProvider = readSettingValue(config, "provider");
   const rawModel = readSettingValue(config, "model");
   const rawEffort = readSettingValue(config, "reasoningEffort");
+  const rawContextMessages = readSettingValue(config, "contextMessages");
+  const rawContextChars = readSettingValue(config, "contextChars");
   let provider = typeof rawProvider === "string" ? rawProvider.trim() : "";
   let model = typeof rawModel === "string" ? rawModel.trim() : "";
   if (provider.length > MAX_PROVIDER_CHARS || model.length > MAX_MODEL_CHARS) {
@@ -340,11 +405,24 @@ export function readPredictionSettings(config) {
   }
   return {
     enabled: typeof enabled === "boolean" ? enabled : PREDICTION_DEFAULTS.enabled,
+    llmEnabled: typeof llmEnabled === "boolean" ? llmEnabled : PREDICTION_DEFAULTS.llmEnabled,
     provider,
     model,
     reasoningEffort: REASONING_EFFORT_CHOICES.includes(rawEffort)
       ? rawEffort
       : PREDICTION_DEFAULTS.reasoningEffort,
+    contextMessages: boundedInteger(
+      rawContextMessages,
+      PREDICTION_DEFAULTS.contextMessages,
+      CONTEXT_MESSAGE_RANGE.min,
+      CONTEXT_MESSAGE_RANGE.max,
+    ),
+    contextChars: boundedInteger(
+      rawContextChars,
+      PREDICTION_DEFAULTS.contextChars,
+      CONTEXT_CHAR_RANGE.min,
+      CONTEXT_CHAR_RANGE.max,
+    ),
   };
 }
 
@@ -353,9 +431,20 @@ export function validatePredictionSettingsInput(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   if (
     typeof input.enabled !== "boolean" ||
+    typeof input.llmEnabled !== "boolean" ||
     typeof input.provider !== "string" ||
     typeof input.model !== "string" ||
-    typeof input.reasoningEffort !== "string"
+    typeof input.reasoningEffort !== "string" ||
+    !Number.isInteger(input.contextMessages) ||
+    !Number.isInteger(input.contextChars)
+  ) {
+    return null;
+  }
+  if (
+    input.contextMessages < CONTEXT_MESSAGE_RANGE.min ||
+    input.contextMessages > CONTEXT_MESSAGE_RANGE.max ||
+    input.contextChars < CONTEXT_CHAR_RANGE.min ||
+    input.contextChars > CONTEXT_CHAR_RANGE.max
   ) {
     return null;
   }
@@ -367,9 +456,12 @@ export function validatePredictionSettingsInput(input) {
   if (!REASONING_EFFORT_CHOICES.includes(input.reasoningEffort)) return null;
   return {
     enabled: input.enabled,
+    llmEnabled: input.llmEnabled,
     provider,
     model,
     reasoningEffort: input.reasoningEffort,
+    contextMessages: input.contextMessages,
+    contextChars: input.contextChars,
   };
 }
 
@@ -541,6 +633,42 @@ export function apply(ctx, config) {
   let disposed = false;
   let catalogCache = null;
   let catalogInFlight = null;
+  let stats = createPredictionStats();
+
+  function snapshotStats() {
+    return { ...stats, last: stats.last ? { ...stats.last } : null };
+  }
+
+  function tokenCount(value) {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
+  }
+
+  function recordPredictionRun(outcome, usage, latencyMs) {
+    const input = tokenCount(usage?.inputTokens);
+    const output = tokenCount(usage?.outputTokens);
+    const reasoning = tokenCount(usage?.reasoningTokens);
+    const cacheRead = tokenCount(usage?.cacheReadTokens);
+    const cacheWrite = tokenCount(usage?.cacheWriteTokens);
+    stats.calls += 1;
+    if (["shown", "empty", "failed", "cancelled"].includes(outcome)) stats[outcome] += 1;
+    stats.inputTokens += input;
+    stats.outputTokens += output;
+    stats.reasoningTokens += reasoning;
+    stats.cacheReadTokens += cacheRead;
+    stats.cacheWriteTokens += cacheWrite;
+    stats.updatedAt = Date.now();
+    stats.last = {
+      at: stats.updatedAt,
+      outcome,
+      latencyMs: Math.max(0, Math.round(latencyMs)),
+      inputTokens: input,
+      outputTokens: output,
+      reasoningTokens: reasoning,
+      cacheReadTokens: cacheRead,
+      cacheWriteTokens: cacheWrite,
+    };
+  }
 
   async function getCatalog() {
     if (catalogCache && Date.now() < catalogCache.expiresAt) return catalogCache.value;
@@ -676,6 +804,13 @@ export function apply(ctx, config) {
     }
   }
 
+  function abandonPrediction(sessionId) {
+    if (!jobs.has(sessionId)) return;
+    cancelJob(sessionId);
+    handledTurns.delete(sessionId);
+    setState(sessionId, { status: "idle", suggestion: null, turn: null });
+  }
+
   function clearPredictions() {
     for (const sessionId of new Set([...states.keys(), ...jobs.keys()])) {
       cancelJob(sessionId);
@@ -734,7 +869,8 @@ export function apply(ctx, config) {
       jobs.delete(sessionId);
       return;
     }
-    if (!readPredictionSettings(config).enabled) {
+    const settings = readPredictionSettings(config);
+    if (!settings.enabled || !settings.llmEnabled) {
       jobs.delete(sessionId);
       setState(sessionId, { status: "idle", suggestion: null, turn: null });
       return;
@@ -770,7 +906,7 @@ export function apply(ctx, config) {
   function schedulePrediction(sessionId, turn) {
     cancelJob(sessionId);
     setState(sessionId, { status: "pending", suggestion: null, turn });
-    const job = { stage: "pending", turn, timer: null, controller: null };
+    const job = { stage: "pending", turn, timer: null, controller: null, startedAt: Date.now() };
     jobs.set(sessionId, job);
     job.timer = setTimeout(() => {
       job.timer = null;
@@ -787,9 +923,12 @@ export function apply(ctx, config) {
     job.controller = controller;
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     timeout.unref?.();
+    let streamStarted = false;
+    let outcome = "failed";
+    let usage = null;
     try {
       const settings = readPredictionSettings(config);
-      if (!settings.enabled) return;
+      if (!settings.enabled || !settings.llmEnabled) return;
       const route = activeRoute(ctx, session, settings);
       if (!route) return;
       let messages;
@@ -798,7 +937,10 @@ export function apply(ctx, config) {
       } catch {
         messages = [];
       }
-      const transcript = buildTranscript(messages);
+      const transcript = buildTranscript(messages, {
+        maxMessages: settings.contextMessages,
+        maxContextChars: settings.contextChars,
+      });
       if (!transcript) return;
 
       let prepared;
@@ -849,9 +991,12 @@ export function apply(ctx, config) {
         sessionId,
         signal: controller.signal,
       });
+      streamStarted = true;
+      outcome = "cancelled";
       for await (const chunk of stream) {
         if (jobs.get(sessionId) !== job) break;
-        if (chunk?.type === "text-delta" && typeof chunk.text === "string") raw += chunk.text;
+        if (chunk?.type === "usage") usage = chunk.usage ?? null;
+        else if (chunk?.type === "text-delta" && typeof chunk.text === "string") raw += chunk.text;
         else if (chunk?.type === "finish") finishKind = chunk.reason?.kind ?? null;
       }
       if (jobs.get(sessionId) !== job || controller.signal.aborted) return;
@@ -859,6 +1004,7 @@ export function apply(ctx, config) {
       // complete answer. Truncated (max-tokens), aborted, or failed streams
       // must never leak a half-sentence into the composer.
       if (finishKind !== "stop") {
+        outcome = "failed";
         logger?.warn?.(
           `[dsh-composer-ghost-text] prediction stream did not finish cleanly (${finishKind ?? "no finish"})`,
         );
@@ -867,12 +1013,15 @@ export function apply(ctx, config) {
       const suggestion = sanitizeSuggestion(raw);
       jobs.delete(sessionId);
       if (!suggestion) {
+        outcome = "empty";
         setState(sessionId, { status: "idle", suggestion: null, turn: null });
         return;
       }
+      outcome = "shown";
       setState(sessionId, { status: "ready", suggestion, turn: job.turn });
     } catch (error) {
       if (jobs.get(sessionId) !== job) return;
+      outcome = "failed";
       jobs.delete(sessionId);
       logger?.warn?.(
         `[dsh-composer-ghost-text] prediction failed: ${
@@ -882,6 +1031,10 @@ export function apply(ctx, config) {
     } finally {
       clearTimeout(timeout);
       if (job.controller === controller) job.controller = null;
+      if (streamStarted) {
+        const finalOutcome = outcome === "cancelled" && jobs.get(sessionId) === job ? "failed" : outcome;
+        recordPredictionRun(finalOutcome, usage, Date.now() - (job.startedAt ?? Date.now()));
+      }
       if (jobs.get(sessionId) === job) {
         // Any non-success exit above leaves no prediction behind.
         jobs.delete(sessionId);
@@ -893,11 +1046,27 @@ export function apply(ctx, config) {
   async function maybeCatchUp(sessionId, attempt = 0) {
     clearCatchUpTimer(sessionId);
     if (disposed || catchUpChecks.has(sessionId)) return;
-    if (!readPredictionSettings(config).enabled || jobs.has(sessionId)) return;
+    const settings = readPredictionSettings(config);
+    if (!settings.enabled || jobs.has(sessionId)) return;
     const current = states.get(sessionId);
     if (current && current.status !== "idle") return;
     const group = subscribers.get(sessionId);
     if (!group || group.size === 0) return;
+
+    let session;
+    try {
+      session = ctx.sessions?.get?.(sessionId);
+    } catch {
+      session = undefined;
+    }
+    if (!session || typeof session.readEvents !== "function") {
+      scheduleCatchUp(sessionId, attempt + 1);
+      return;
+    }
+    // Refresh history even when model predictions are disabled: the local
+    // history/browsing feature still needs the snapshot once the session loads.
+    broadcastHistory(sessionId);
+    if (!settings.llmEnabled) return;
 
     let agent;
     try {
@@ -909,21 +1078,6 @@ export function apply(ctx, config) {
       scheduleCatchUp(sessionId, attempt + 1);
       return;
     }
-    let session;
-    try {
-      session = ctx.sessions?.get?.(sessionId);
-    } catch {
-      session = undefined;
-    }
-    if (!session || typeof session.readEvents !== "function") {
-      scheduleCatchUp(sessionId, attempt + 1);
-      return;
-    }
-    // The SSE stream sends its first history snapshot as soon as it connects.
-    // When a page reloads while the session is still being restored, that
-    // first snapshot can be empty. Now that the session is live, refresh the
-    // client's history so prefix completion works without another reload.
-    broadcastHistory(sessionId);
     let seq;
     try {
       seq = Number(session.seq);
@@ -989,10 +1143,12 @@ export function apply(ctx, config) {
     if (event.type !== "turn/end") return;
     cancelJob(sessionId);
     const turn = typeof event.data?.turn === "number" ? event.data.turn : null;
+    const settings = readPredictionSettings(config);
     if (
       event.data?.reason?.kind !== "completed" ||
       turn === null ||
-      !readPredictionSettings(config).enabled
+      !settings.enabled ||
+      !settings.llmEnabled
     ) {
       setState(sessionId, { status: "idle", suggestion: null, turn: null });
       return;
@@ -1062,6 +1218,9 @@ export function apply(ctx, config) {
           if (group.size === 0) {
             subscribers.delete(sessionId);
             clearCatchUpTimer(sessionId);
+            // Cancel any in-flight prediction nobody is watching, and forget
+            // the attempt so a reconnect can request it again.
+            abandonPrediction(sessionId);
           }
         }
       };
@@ -1154,7 +1313,7 @@ export function apply(ctx, config) {
           "content-type": "application/json; charset=utf-8",
           "cache-control": "no-store",
         });
-        res.end(JSON.stringify({ ok: true, settings, options, catalogWarning }));
+        res.end(JSON.stringify({ ok: true, settings, options, catalogWarning, stats: snapshotStats() }));
         return;
       }
       if (req.method !== "POST") {
@@ -1235,7 +1394,7 @@ export function apply(ctx, config) {
         "content-type": "application/json; charset=utf-8",
         "cache-control": "no-store",
       });
-      res.end(JSON.stringify({ ok: true, settings: next }));
+      res.end(JSON.stringify({ ok: true, settings: next, stats: snapshotStats() }));
     } catch (error) {
       logger?.warn?.(
         `[dsh-composer-ghost-text] settings route failed: ${
@@ -1307,6 +1466,8 @@ export function apply(ctx, config) {
         return;
       }
 
+      const rawOutcome = body?.outcome;
+      const outcome = rawOutcome === "accepted" || rawOutcome === "dismissed" ? rawOutcome : null;
       const state = states.get(sessionId);
       let cleared = false;
       // A dismiss can race with the next turn. Only act on the exact turn it
@@ -1316,6 +1477,10 @@ export function apply(ctx, config) {
         setState(sessionId, { status: "idle", suggestion: null, turn: null });
         handledTurns.set(sessionId, turn);
         cleared = true;
+        if (outcome) {
+          stats[outcome] += 1;
+          stats.updatedAt = Date.now();
+        }
       }
       res.writeHead(200, {
         "content-type": "application/json; charset=utf-8",
@@ -1325,6 +1490,45 @@ export function apply(ctx, config) {
     } catch (error) {
       logger?.warn?.(
         `[dsh-composer-ghost-text] dismiss route failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      if (!res.headersSent) {
+        res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "internal-error" }));
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  }
+
+  async function handleStats(req, res) {
+    try {
+      if (req.method === "GET") {
+        res.writeHead(200, {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        res.end(JSON.stringify({ ok: true, stats: snapshotStats() }));
+        return;
+      }
+      if (req.method !== "POST") {
+        res.writeHead(405, {
+          "content-type": "application/json; charset=utf-8",
+          allow: "GET, POST",
+        });
+        res.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      stats = createPredictionStats();
+      res.writeHead(200, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      res.end(JSON.stringify({ ok: true, stats: snapshotStats() }));
+    } catch (error) {
+      logger?.warn?.(
+        `[dsh-composer-ghost-text] stats route failed: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
@@ -1357,6 +1561,12 @@ export function apply(ctx, config) {
       auth: "required",
       handler: handleSettings,
     });
+    const disposeStatsRoute = ctx.webServer.register({
+      kind: "exact",
+      path: STATS_ROUTE,
+      auth: "required",
+      handler: handleStats,
+    });
     ctx.on("session/event", handleSessionEvent);
     ctx.on("agent/status", handleAgentStatus);
     return () => {
@@ -1364,6 +1574,7 @@ export function apply(ctx, config) {
       if (typeof disposeRoute === "function") disposeRoute();
       if (typeof disposeDismissRoute === "function") disposeDismissRoute();
       if (typeof disposeSettingsRoute === "function") disposeSettingsRoute();
+      if (typeof disposeStatsRoute === "function") disposeStatsRoute();
       for (const job of jobs.values()) {
         if (job.timer) clearTimeout(job.timer);
         if (job.controller) {
