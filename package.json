@@ -1,7 +1,7 @@
 {
   "name": "dsh-composer-ghost-text",
-  "version": "0.7.0",
-  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt after a reply finishes, and locally complete messages from your own history (normalized matching, optional same-workspace cross-session history). Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent. Add a prediction preference, include a bounded tool-activity summary, tune context, turn model calls off, and view local-only usage statistics.",
+  "version": "0.8.0",
+  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt after a reply finishes, locally complete messages from your own history (normalized matching, optional same-workspace cross-session history), and rewrite a messy draft into a clear prompt with an explicit compare-and-adopt optimizer. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent. Add a prediction preference, include a bounded tool-activity summary, tune context, turn model calls off, and view local-only usage statistics.",
   "type": "module",
   "license": "MIT",
   "author": "wobushilixi",
@@ -55,7 +55,8 @@
     "predictions",
     "autocomplete",
     "history",
-    "ghost-text"
+    "ghost-text",
+    "prompt-optimization"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs"

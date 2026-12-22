@@ -14,12 +14,21 @@ window.__ModuleLoader__.load({
     const React = require("react");
     const h = React.createElement;
     const { useEffect, useLayoutEffect, useRef, useState } = React;
+    let createPortal = null;
+    try {
+      const reactDom = require("react-dom");
+      if (reactDom && typeof reactDom.createPortal === "function") createPortal = reactDom.createPortal;
+    } catch {
+      createPortal = null;
+    }
 
     const NS = "composerPredictions";
     const ROUTE = "/composer-predictions/events";
     const DISMISS_ROUTE = "/composer-predictions/dismiss";
     const SETTINGS_ROUTE = "/composer-predictions/settings";
     const STATS_ROUTE = "/composer-predictions/stats";
+    const OPTIMIZE_ROUTE = "/composer-predictions/optimize";
+    const OPTIMIZE_MAX_CHARS = 12_000;
     const STYLE_ID = "dsh-composer-ghost-text-style";
     const CARD_ATTR = "data-dsh-composer-prediction";
     const RECONNECT_STEPS = [1000, 2000, 4000, 8000];
@@ -107,6 +116,23 @@ window.__ModuleLoader__.load({
         "当前配置": "当前配置",
         "自动：优先中档，其次低档，跳过关闭档；固定模型不支持所选档位时也会自动适配。":
           "自动：优先中档，其次低档，跳过关闭档；固定模型不支持所选档位时也会自动适配。",
+        "优化提示词": "优化提示词",
+        "正在优化提示词…": "正在优化提示词…",
+        "把这段话整理成清晰的提示词，AI 更容易理解；采用后只填入输入框，不会自动发送。":
+          "把这段话整理成清晰的提示词，AI 更容易理解；采用后只填入输入框，不会自动发送。",
+        "原始输入": "原始输入",
+        "优化结果": "优化结果",
+        "采用并填入": "采用并填入",
+        "取消": "取消",
+        "关闭": "关闭",
+        "请先输入要优化的内容。": "请先输入要优化的内容。",
+        "内容太长，请控制在 12000 个字符以内。": "内容太长，请控制在 12000 个字符以内。",
+        "输入框预测已停用，无法优化提示词。": "输入框预测已停用，无法优化提示词。",
+        "没有可用的模型，请先检查“输入框预测”的模型设置。":
+          "没有可用的模型，请先检查“输入框预测”的模型设置。",
+        "优化超时，请稍后重试。": "优化超时，请稍后重试。",
+        "模型没有返回可用的提示词，请重试。": "模型没有返回可用的提示词，请重试。",
+        "优化失败，请稍后重试。": "优化失败，请稍后重试。",
       },
       en: {
         "填入": "Fill",
@@ -179,6 +205,23 @@ window.__ModuleLoader__.load({
         "当前配置": "current setting",
         "自动：优先中档，其次低档，跳过关闭档；固定模型不支持所选档位时也会自动适配。":
           "Auto: prefer medium, then low; skip off. A fixed model also falls back to its supported effort.",
+        "优化提示词": "Optimize prompt",
+        "正在优化提示词…": "Optimizing prompt…",
+        "把这段话整理成清晰的提示词，AI 更容易理解；采用后只填入输入框，不会自动发送。":
+          "Rewrite this draft as a clear prompt the AI can understand. Adopting fills the composer only — it never sends.",
+        "原始输入": "Original draft",
+        "优化结果": "Optimized prompt",
+        "采用并填入": "Use this version",
+        "取消": "Cancel",
+        "关闭": "Close",
+        "请先输入要优化的内容。": "Type something to optimize first.",
+        "内容太长，请控制在 12000 个字符以内。": "That draft is too long. Keep it within 12,000 characters.",
+        "输入框预测已停用，无法优化提示词。": "Composer predictions are disabled, so the prompt cannot be optimized.",
+        "没有可用的模型，请先检查“输入框预测”的模型设置。":
+          "No model is available. Check the model settings for Composer predictions.",
+        "优化超时，请稍后重试。": "Optimization timed out. Try again shortly.",
+        "模型没有返回可用的提示词，请重试。": "The model returned no usable prompt. Try again.",
+        "优化失败，请稍后重试。": "Optimization failed. Try again shortly.",
       },
     };
 
@@ -223,6 +266,38 @@ window.__ModuleLoader__.load({
 .dsh-cp-stats-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dsh-cp-stats-title{font-size:13px;font-weight:600;line-height:1.5}
 .dsh-cp-stats-line{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums}
+.dsh-cp-opt-wrap{display:inline-flex;align-items:center;justify-content:center;flex:none;height:28px}
+.dsh-cp-opt-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;padding:0;border:0;border-radius:999px;background:var(--dsw-specific-selector,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14)));color:var(--dsw-alias-label-primary,inherit);cursor:pointer;font:inherit;line-height:1;transition:background .15s ease,color .15s ease,opacity .15s ease}
+.dsh-cp-opt-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.24)))}
+.dsh-cp-opt-button:focus-visible{outline:2px solid var(--dsw-alias-border-focus,#4d6bfe);outline-offset:2px}
+.dsh-cp-opt-button:disabled{opacity:.45;cursor:not-allowed}
+.dsh-cp-opt-button svg{display:block;width:16px;height:16px}
+.dsh-cp-opt-spinner{box-sizing:border-box;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dsh-cp-spin .75s linear infinite}
+@keyframes dsh-cp-spin{to{transform:rotate(360deg)}}
+.dsh-cp-opt-backdrop{position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:20px;background:rgba(0,0,0,.42);color:var(--dsw-alias-label-primary,#171717);font-size:13px;line-height:1.5}
+.dsh-cp-opt-dialog{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;width:min(820px,100%);max-height:min(84vh,760px);padding:18px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));border-radius:14px;background:var(--dsw-alias-bg-layer-2,#fff);box-shadow:0 20px 70px rgba(0,0,0,.28);color:var(--dsw-alias-label-primary,#171717);outline:none}
+.dsh-cp-opt-head{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dsh-cp-opt-title{margin:0;font-size:16px;font-weight:600;line-height:1.4}
+.dsh-cp-opt-sub{margin:0;color:var(--dsw-alias-label-secondary,inherit);font-size:12px;line-height:1.6}
+.dsh-cp-opt-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;min-height:0;flex:1 1 auto;overflow:auto}
+.dsh-cp-opt-col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dsh-cp-opt-label{font-size:12px;font-weight:600;line-height:1.5;color:var(--dsw-alias-label-secondary,inherit)}
+.dsh-cp-opt-pre{margin:0;box-sizing:border-box;min-height:150px;max-height:330px;overflow:auto;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));border-radius:8px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.05));color:var(--dsw-alias-label-primary,inherit);white-space:pre-wrap;word-break:break-word;font:inherit;line-height:1.65}
+.dsh-cp-opt-pre[data-optimized="true"]{border-color:var(--dsw-alias-state-business-primary,#4d6bfe)}
+.dsh-cp-opt-pre:focus-visible{outline:2px solid var(--dsw-alias-border-focus,#4d6bfe);outline-offset:1px}
+.dsh-cp-opt-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.dsh-cp-opt-primary,.dsh-cp-opt-secondary{box-sizing:border-box;height:32px;padding:0 14px;border-radius:8px;font:inherit;font-size:13px;font-weight:500;line-height:1;cursor:pointer}
+.dsh-cp-opt-primary{border:1px solid var(--dsw-alias-interactive-bg-primary,#4d6bfe);background:var(--dsw-alias-interactive-bg-primary,#4d6bfe);color:#fff}
+.dsh-cp-opt-secondary{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.4));background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,inherit)}
+.dsh-cp-opt-primary:focus-visible,.dsh-cp-opt-secondary:focus-visible{outline:2px solid var(--dsw-alias-border-focus,#4d6bfe);outline-offset:2px}
+.dsh-cp-opt-primary:hover{filter:brightness(1.06)}
+.dsh-cp-opt-secondary:hover{border-color:var(--dsw-alias-label-tertiary,rgba(128,128,128,.7))}
+.dsh-cp-opt-toast{position:fixed;left:50%;bottom:30px;z-index:99999;display:flex;align-items:center;gap:10px;box-sizing:border-box;max-width:min(560px,calc(100vw - 32px));padding:10px 12px 10px 14px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.4));border-radius:10px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:0 10px 36px rgba(0,0,0,.22);font-size:13px;line-height:1.5;transform:translateX(-50%)}
+.dsh-cp-opt-toast-close{flex:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer;font:inherit;padding:2px 4px;border-radius:4px}
+.dsh-cp-opt-toast-close:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14))}
+.dsh-cp-opt-toast-close:focus-visible{outline:2px solid var(--dsw-alias-border-focus,#4d6bfe);outline-offset:1px}
+@media (max-width:640px){.dsh-cp-opt-backdrop{padding:12px}.dsh-cp-opt-dialog{padding:14px;max-height:88vh}.dsh-cp-opt-grid{grid-template-columns:minmax(0,1fr)}.dsh-cp-opt-pre{min-height:96px;max-height:220px}}
+@media (prefers-reduced-motion:reduce){.dsh-cp-opt-spinner{animation-duration:2s}.dsh-cp-opt-button{transition:none}}
 `;
 
     function ensureStyle() {
@@ -1811,6 +1886,397 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function optimizeErrorMessage(code, t) {
+      switch (code) {
+        case "empty-text":
+          return t("请先输入要优化的内容。");
+        case "text-too-long":
+        case "payload-too-large":
+          return t("内容太长，请控制在 12000 个字符以内。");
+        case "disabled":
+          return t("输入框预测已停用，无法优化提示词。");
+        case "model-unavailable":
+          return t("没有可用的模型，请先检查“输入框预测”的模型设置。");
+        case "timeout":
+          return t("优化超时，请稍后重试。");
+        case "empty-result":
+          return t("模型没有返回可用的提示词，请重试。");
+        default:
+          return t("优化失败，请稍后重试。");
+      }
+    }
+
+    function renderPortal(node) {
+      if (createPortal && typeof document !== "undefined") return createPortal(node, document.body);
+      return node;
+    }
+
+    function SparkleIcon() {
+      return h(
+        "svg",
+        {
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 1.8,
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+          "aria-hidden": "true",
+          focusable: "false",
+        },
+        h("path", {
+          d: "M12 3.2l1.9 5.1 5.1 1.9-5.1 1.9L12 17.2l-1.9-5.1L4.9 10.2l5.2-1.9L12 3.2Z",
+        }),
+        h("path", { d: "M18.6 15.4l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1Z" }),
+      );
+    }
+
+    function optimizeFailure(message) {
+      const error = new Error(message);
+      error.userMessage = message;
+      return error;
+    }
+
+    function focusComposerEditor(trigger) {
+      if (typeof document === "undefined") return;
+      const card = trigger && typeof trigger.closest === "function" ? trigger.closest("[data-composer-card]") : null;
+      const editor = (card && card.querySelector("[data-composer-input]")) || document.querySelector("[data-composer-input]");
+      if (!editor || typeof editor.focus !== "function") return;
+      try {
+        editor.focus({ preventScroll: true });
+      } catch {
+        try {
+          editor.focus();
+        } catch {
+          return;
+        }
+      }
+      try {
+        const selection = window.getSelection();
+        if (!selection) return;
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        range.collapse(false);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } catch {
+        // Focus alone is still useful when the selection API is unavailable.
+      }
+    }
+
+    function OptimizeDialog(props) {
+      const { original, optimized, t, onAdopt, onCancel } = props;
+      const dialogRef = useRef(null);
+      const actionsRef = useRef({ onAdopt, onCancel });
+      actionsRef.current = { onAdopt, onCancel };
+
+      useEffect(() => {
+        const dialog = dialogRef.current;
+        if (dialog && typeof dialog.focus === "function") {
+          try {
+            dialog.focus({ preventScroll: true });
+          } catch {
+            dialog.focus();
+          }
+        }
+        const onKeyDown = (event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            actionsRef.current.onCancel();
+            return;
+          }
+          if (event.key !== "Tab" || !dialog) return;
+          const items = Array.from(
+            dialog.querySelectorAll(
+              'button:not([disabled]), [href], pre[tabindex="0"], input:not([disabled]), textarea:not([disabled]), select:not([disabled])',
+            ),
+          ).filter((element) => typeof element.getClientRects !== "function" || element.getClientRects().length > 0);
+          if (items.length === 0) return;
+          const first = items[0];
+          const last = items[items.length - 1];
+          const active = document.activeElement;
+          if (event.shiftKey && (active === first || active === dialog)) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && active === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        };
+        document.addEventListener("keydown", onKeyDown, true);
+        return () => document.removeEventListener("keydown", onKeyDown, true);
+      }, []);
+
+      const selectPre = (event) => {
+        if (event.key.toLowerCase() !== "a" || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+        const selection = window.getSelection();
+        if (!selection) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const range = document.createRange();
+        range.selectNodeContents(event.currentTarget);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      };
+
+      return renderPortal(
+        h(
+          "div",
+          {
+            className: "dsh-cp-opt-backdrop",
+            onClick: (event) => {
+              if (event.target === event.currentTarget) onCancel();
+            },
+          },
+          h(
+            "div",
+            {
+              ref: dialogRef,
+              className: "dsh-cp-opt-dialog",
+              role: "dialog",
+              "aria-modal": "true",
+              "aria-label": t("优化提示词"),
+              tabIndex: -1,
+              "data-dsh-cp-optimize-dialog": "true",
+              onClick: (event) => event.stopPropagation(),
+            },
+            h(
+              "div",
+              { className: "dsh-cp-opt-head" },
+              h("h2", { className: "dsh-cp-opt-title" }, t("优化提示词")),
+              h(
+                "p",
+                { className: "dsh-cp-opt-sub" },
+                t("把这段话整理成清晰的提示词，AI 更容易理解；采用后只填入输入框，不会自动发送。"),
+              ),
+            ),
+            h(
+              "div",
+              { className: "dsh-cp-opt-grid" },
+              h(
+                "div",
+                { className: "dsh-cp-opt-col" },
+                h("span", { className: "dsh-cp-opt-label" }, t("原始输入")),
+                h(
+                  "pre",
+                  {
+                    className: "dsh-cp-opt-pre",
+                    tabIndex: 0,
+                    "aria-label": t("原始输入"),
+                    onKeyDown: selectPre,
+                  },
+                  original,
+                ),
+              ),
+              h(
+                "div",
+                { className: "dsh-cp-opt-col" },
+                h("span", { className: "dsh-cp-opt-label" }, t("优化结果")),
+                h(
+                  "pre",
+                  {
+                    className: "dsh-cp-opt-pre",
+                    "data-optimized": "true",
+                    tabIndex: 0,
+                    "aria-label": t("优化结果"),
+                    onKeyDown: selectPre,
+                  },
+                  optimized,
+                ),
+              ),
+            ),
+            h(
+              "div",
+              { className: "dsh-cp-opt-actions" },
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-cp-opt-secondary",
+                  "data-dsh-cp-optimize-cancel": "true",
+                  onClick: onCancel,
+                },
+                t("取消"),
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-cp-opt-primary",
+                  "data-dsh-cp-optimize-adopt": "true",
+                  onClick: () => onAdopt(optimized),
+                },
+                t("采用并填入"),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    function OptimizeButton(props) {
+      const t = makeTranslator(props.t);
+      const draft = props.useInput((state) => (typeof state?.draft === "string" ? state.draft : ""));
+      const inputActions = props.inputActions;
+      const sessionId = typeof props.sessionId === "string" ? props.sessionId : "";
+      const [busy, setBusy] = useState(false);
+      const [result, setResult] = useState(null);
+      const [error, setError] = useState("");
+      const abortRef = useRef(null);
+      const triggerRef = useRef(null);
+      const trimmed = draft.trim();
+
+      useEffect(() => {
+        ensureStyle();
+        return () => {
+          if (abortRef.current) abortRef.current.abort();
+        };
+      }, []);
+
+      useEffect(() => {
+        if (!error) return undefined;
+        const timer = setTimeout(() => setError(""), 7000);
+        return () => clearTimeout(timer);
+      }, [error]);
+
+      const closeResult = (focusEditor) => {
+        setResult(null);
+        if (focusEditor) {
+          setTimeout(() => focusComposerEditor(triggerRef.current), 0);
+        } else {
+          setTimeout(() => {
+            if (triggerRef.current && typeof triggerRef.current.focus === "function") triggerRef.current.focus();
+          }, 0);
+        }
+      };
+
+      const adoptResult = (optimized) => {
+        if (typeof optimized === "string" && optimized.length > 0 && inputActions && typeof inputActions.setDraft === "function") {
+          inputActions.setDraft(optimized);
+        }
+        closeResult(true);
+      };
+
+      const runOptimize = async () => {
+        if (busy) return;
+        const text = draft.trim();
+        if (!text) {
+          setError(t("请先输入要优化的内容。"));
+          return;
+        }
+        if (Array.from(text).length > OPTIMIZE_MAX_CHARS) {
+          setError(t("内容太长，请控制在 12000 个字符以内。"));
+          return;
+        }
+        if (abortRef.current) abortRef.current.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        setBusy(true);
+        setError("");
+        let timedOut = false;
+        const timer = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, 45_000);
+        try {
+          const response = await fetch(OPTIMIZE_ROUTE, {
+            method: "POST",
+            headers: { "content-type": "application/json", accept: "application/json" },
+            credentials: "same-origin",
+            cache: "no-store",
+            body: JSON.stringify({ text, sessionId: sessionId || undefined }),
+            signal: controller.signal,
+          });
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch {
+            payload = null;
+          }
+          if (!response.ok || !payload || typeof payload.optimized !== "string" || !payload.optimized.trim()) {
+            const code = payload && typeof payload.error === "string" ? payload.error : "";
+            throw optimizeFailure(optimizeErrorMessage(code, t));
+          }
+          setResult({ original: text, optimized: payload.optimized });
+        } catch (error) {
+          if (controller.signal.aborted && !timedOut) return;
+          if (timedOut) {
+            setError(t("优化超时，请稍后重试。"));
+          } else if (error && typeof error.userMessage === "string") {
+            setError(error.userMessage);
+          } else {
+            setError(t("优化失败，请稍后重试。"));
+          }
+        } finally {
+          clearTimeout(timer);
+          if (abortRef.current === controller) abortRef.current = null;
+          setBusy(false);
+        }
+      };
+
+      const title = busy ? t("正在优化提示词…") : t("优化提示词");
+      const disabled = busy || trimmed.length === 0;
+      const toast = error
+        ? renderPortal(
+            h(
+              "div",
+              {
+                className: "dsh-cp-opt-toast",
+                role: "alert",
+                "data-dsh-cp-optimize-error": "true",
+              },
+              h("span", null, error),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-cp-opt-toast-close",
+                  "aria-label": t("关闭"),
+                  onClick: () => setError(""),
+                },
+                "×",
+              ),
+            ),
+          )
+        : null;
+
+      return h(
+        React.Fragment,
+        null,
+        h(
+          "span",
+          { className: "dsh-cp-opt-wrap" },
+          h(
+            "button",
+            {
+              ref: triggerRef,
+              type: "button",
+              className: "dsh-cp-opt-button",
+              "data-dsh-cp-optimize-button": "true",
+              "data-busy": busy ? "true" : undefined,
+              disabled,
+              title,
+              "aria-label": title,
+              "aria-busy": busy ? "true" : "false",
+              onClick: runOptimize,
+            },
+            busy ? h("span", { className: "dsh-cp-opt-spinner", "aria-hidden": "true" }) : h(SparkleIcon),
+          ),
+        ),
+        result
+          ? h(OptimizeDialog, {
+              original: result.original,
+              optimized: result.optimized,
+              t,
+              onAdopt: adoptResult,
+              onCancel: () => closeResult(false),
+            })
+          : null,
+        toast,
+      );
+    }
+
     return {
       inject: ["slots", "locale"],
       apply(ctx) {
@@ -1833,6 +2299,15 @@ window.__ModuleLoader__.load({
             locale: NS,
           }, SettingsSection)),
           "composer-predictions: settings section",
+        );
+        ctx.effect(
+          () => ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
+            name: "conversation.input.right",
+            id: "composer-predictions-optimize",
+            order: 9998,
+            locale: NS,
+          }, OptimizeButton)),
+          "composer-predictions: prompt optimize button",
         );
       },
     };
