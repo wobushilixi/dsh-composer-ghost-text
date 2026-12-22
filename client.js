@@ -60,6 +60,21 @@ window.__ModuleLoader__.load({
         "上下文字符数（1000–30000）": "上下文字符数（1000–30000）",
         "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。":
           "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。",
+        "预测偏好（可选）": "预测偏好（可选）",
+        "例如：回答尽量简洁；优先给出结论；代码示例用 Python。":
+          "例如：回答尽量简洁；优先给出结论；代码示例用 Python。",
+        "会作为参考偏好加入预测提示词，不改变安全规则；最多 600 字符。":
+          "会作为参考偏好加入预测提示词，不改变安全规则；最多 600 字符。",
+        "工具操作摘要": "工具操作摘要",
+        "让模型参考本轮工具调用摘要（文件、操作记录、失败）":
+          "让模型参考本轮工具调用摘要（文件、操作记录、失败）",
+        "只提取工具名、涉及文件、工作记录和失败数，不发送原始参数或输出；会增加少量 token。":
+          "只提取工具名、涉及文件、工作记录和失败数，不发送原始参数或输出；会增加少量 token。",
+        "跨会话历史补全": "跨会话历史补全",
+        "同时参考同工作区的其他会话历史（仅本机）":
+          "同时参考同工作区的其他会话历史（仅本机）",
+        "开启后，输入补全会从同工作区其他会话的用户消息中查找相似前缀；只在本机读取，不发给模型。":
+          "开启后，输入补全会从同工作区其他会话的用户消息中查找相似前缀；只在本机读取，不发给模型。",
         "本机用量统计": "本机用量统计",
         "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。":
           "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。",
@@ -72,8 +87,8 @@ window.__ModuleLoader__.load({
         "刷新统计": "刷新统计",
         "重置统计": "重置统计",
         "已重置": "已重置",
-        "设置值无效：请检查历史消息数（2–30）和上下文字符数（1000–30000）。":
-          "设置值无效：请检查历史消息数（2–30）和上下文字符数（1000–30000）。",
+        "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）和预测偏好（不超过 600 字符）。":
+          "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）和预测偏好（不超过 600 字符）。",
         "已展示": "已展示",
         "空结果": "空结果",
         "失败": "失败",
@@ -117,6 +132,21 @@ window.__ModuleLoader__.load({
         "上下文字符数（1000–30000）": "Context characters (1000–30000)",
         "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。":
           "These control how much context each prediction may send: lower saves tokens, higher fits long conversations.",
+        "预测偏好（可选）": "Prediction preference (optional)",
+        "例如：回答尽量简洁；优先给出结论；代码示例用 Python。":
+          "For example: keep answers concise; lead with the conclusion; use Python for code samples.",
+        "会作为参考偏好加入预测提示词，不改变安全规则；最多 600 字符。":
+          "Added to the prediction prompt as a preference without overriding safety rules; up to 600 characters.",
+        "工具操作摘要": "Tool activity summary",
+        "让模型参考本轮工具调用摘要（文件、操作记录、失败）":
+          "Let the model see a summary of this turn's tool activity (files, work notes, errors)",
+        "只提取工具名、涉及文件、工作记录和失败数，不发送原始参数或输出；会增加少量 token。":
+          "Only tool names, touched files, work notes and error counts are extracted — no raw arguments or outputs; adds a few tokens.",
+        "跨会话历史补全": "Cross-session history completion",
+        "同时参考同工作区的其他会话历史（仅本机）":
+          "Also use history from other sessions in this workspace (local only)",
+        "开启后，输入补全会从同工作区其他会话的用户消息中查找相似前缀；只在本机读取，不发给模型。":
+          "When on, typing matches similar prefixes from user messages in other sessions of the same workspace; read locally, never sent to a model.",
         "本机用量统计": "Local usage",
         "统计从当前插件进程启动开始累计，仅保存在本机内存中；重启后清零。":
           "Counts accumulate from the current plugin process start, stay in local memory, and reset on restart.",
@@ -129,8 +159,8 @@ window.__ModuleLoader__.load({
         "刷新统计": "Refresh stats",
         "重置统计": "Reset stats",
         "已重置": "Reset.",
-        "设置值无效：请检查历史消息数（2–30）和上下文字符数（1000–30000）。":
-          "Invalid settings: check the history message count (2–30) and context characters (1000–30000).",
+        "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）和预测偏好（不超过 600 字符）。":
+          "Invalid settings: check the history message count (2–30), context characters (1000–30000), and prediction preference (up to 600 characters).",
         "已展示": "shown",
         "空结果": "empty",
         "失败": "failed",
@@ -175,6 +205,8 @@ window.__ModuleLoader__.load({
 .dsh-cp-hintline{font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary,inherit);opacity:.78}
 .dsh-cp-select{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.4));border-radius:6px;background:var(--dsw-alias-bg-layer-1,#f9f9f9);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px}
 .dsh-cp-select:disabled{opacity:.55;cursor:not-allowed}
+.dsh-cp-textarea{box-sizing:border-box;width:100%;min-height:76px;padding:8px 10px;resize:vertical;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.4));border-radius:6px;background:var(--dsw-alias-bg-layer-1,#f9f9f9);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;line-height:1.5}
+.dsh-cp-textarea:disabled{opacity:.55;cursor:not-allowed}
 .dsh-cp-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.5;cursor:pointer}
 .dsh-cp-check input{margin:3px 0 0;accent-color:var(--dsw-alias-interactive-bg-primary,#4d6bfe)}
 .dsh-cp-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -302,39 +334,119 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Pick the best previous user message that literally starts with the
-     * current draft. A literal prefix is deliberate: the real editor keeps
-     * showing what was typed, and this overlay only draws the remaining
-     * suffix. Recency wins; repeated phrasing and a longer matched remainder
-     * break ties. Runs locally on every keystroke (no model call, no latency).
+     * Normalize only for comparison: full-width/half-width forms, case,
+     * zero-width marks and whitespace runs all compare equal. The ghost still
+     * displays the original text, including its original punctuation/spacing.
+     */
+    function normalizeHistoryText(text) {
+      if (typeof text !== "string") return "";
+      return text
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[\u200b-\u200d\ufeff]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    // Cache normalized history records so each keystroke does not renormalize
+    // the same entries. Each record also maps normalized prefix lengths back
+    // to the original text boundary, so an expanded/collapsed normalized form
+    // (for example "①" → "1") still yields the correct untouched suffix.
+    const historyNormalizationCache = new Map();
+    const HISTORY_NORMALIZATION_CACHE_LIMIT = 128;
+
+    function historyRecordFor(item) {
+      const cached = historyNormalizationCache.get(item);
+      if (cached) return cached;
+      let normalized = "";
+      const endOffsets = [];
+      const normalizedEnds = [];
+      let offset = 0;
+      for (const character of item) {
+        offset += character.length;
+        let piece;
+        try {
+          piece = character.normalize("NFKC").toLowerCase();
+        } catch {
+          piece = character.toLowerCase();
+        }
+        piece = piece.replace(/[\u200b-\u200d\ufeff]/g, "");
+        for (const unit of piece) {
+          if (/\s/u.test(unit)) {
+            if (normalized.length === 0 || normalized.endsWith(" ")) continue;
+            normalized += " ";
+          } else {
+            normalized += unit;
+          }
+          endOffsets.push(offset);
+          normalizedEnds.push(normalized.length);
+        }
+      }
+      if (normalized.endsWith(" ")) {
+        normalized = normalized.slice(0, -1);
+        endOffsets.pop();
+        normalizedEnds.pop();
+      }
+      const record = { normalized, endOffsets, normalizedEnds };
+      if (historyNormalizationCache.size >= HISTORY_NORMALIZATION_CACHE_LIMIT) {
+        const oldest = historyNormalizationCache.keys().next().value;
+        historyNormalizationCache.delete(oldest);
+      }
+      historyNormalizationCache.set(item, record);
+      return record;
+    }
+
+    /**
+     * Pick the best previous user message that starts with the current draft
+     * after comparison normalization. Returns the full original message and
+     * the original suffix to draw after the typed text. Recency wins; repeated
+     * phrasing and a longer matched remainder break ties. Runs locally on every
+     * keystroke (no model call, no latency).
      */
     function pickHistorySuggestion(history, draft) {
-      if (!Array.isArray(history) || typeof draft !== "string") return "";
-      if (isBlankDraft(draft) || Array.from(draft).length < HISTORY_MIN_CHARS) return "";
+      if (!Array.isArray(history) || typeof draft !== "string") return null;
+      if (isBlankDraft(draft)) return null;
+      const normalizedDraft = normalizeHistoryText(draft);
+      if (Array.from(normalizedDraft).length < HISTORY_MIN_CHARS) return null;
       const usable = [];
       const counts = new Map();
       let maxCount = 0;
       for (const item of history) {
         if (typeof item !== "string" || item.length === 0) continue;
-        usable.push(item);
-        const count = (counts.get(item) || 0) + 1;
-        counts.set(item, count);
+        const record = historyRecordFor(item);
+        if (!record.normalized) continue;
+        usable.push({ item, record });
+        const count = (counts.get(record.normalized) || 0) + 1;
+        counts.set(record.normalized, count);
         if (count > maxCount) maxCount = count;
       }
-      let best = "";
+      let best = null;
       let bestScore = -Infinity;
+      const draftHasTrailingWhitespace = /\s$/.test(draft);
       for (let index = 0; index < usable.length; index += 1) {
-        const item = usable[index];
-        if (item.length <= draft.length || !item.startsWith(draft)) continue;
-        const suffixLength = item.length - draft.length;
+        const { item, record } = usable[index];
+        if (record.normalized.length <= normalizedDraft.length) continue;
+        if (!record.normalized.startsWith(normalizedDraft)) continue;
+        const boundaryIndex = record.normalizedEnds.indexOf(normalizedDraft.length);
+        if (boundaryIndex < 0) continue;
+        let suffixStart = record.endOffsets[boundaryIndex];
+        // The user may already have typed trailing spaces that normalization
+        // intentionally ignores. Consume them in the source too, otherwise the
+        // overlay would paint a duplicate space after the draft.
+        if (draftHasTrailingWhitespace) {
+          while (suffixStart < item.length && /\s/.test(item[suffixStart])) suffixStart += 1;
+        }
+        const suffix = item.slice(suffixStart);
+        if (!suffix) continue;
+        const suffixLength = suffix.length;
         const recency = (index + 1) / usable.length;
-        const localFrequency = (counts.get(item) || 1) / maxCount;
+        const localFrequency = (counts.get(record.normalized) || 1) / maxCount;
         const suffixScore =
           Math.min(suffixLength, HISTORY_SUFFIX_WEIGHT_CAP) / HISTORY_SUFFIX_WEIGHT_CAP;
         const score = recency + 0.45 * localFrequency + 0.1 * suffixScore;
         if (score > bestScore) {
           bestScore = score;
-          best = item;
+          best = { text: item, suffix };
         }
       }
       return best;
@@ -560,6 +672,7 @@ window.__ModuleLoader__.load({
         visible: false,
         kind: "llm",
         accept: "",
+        ghost: "",
         draft: "",
         turn: null,
         sessionId: "",
@@ -727,23 +840,22 @@ window.__ModuleLoader__.load({
         !blankDraft &&
         draft !== historyDismissedDraft
           ? pickHistorySuggestion(historyState.items, draft)
-          : "";
-      const historyVisible = Boolean(
-        historyCandidate && historyCandidate.length > draft.length,
-      );
+          : null;
+      const historyVisible = Boolean(historyCandidate && historyCandidate.suffix);
       const ghostKind = historyVisible ? "history" : "llm";
       const visible = historyVisible || llmVisible;
       const ghostText = historyVisible
-        ? historyCandidate.slice(draft.length)
+        ? historyCandidate.suffix
         : llmVisible
           ? remote.suggestion
           : "";
-      const acceptText = historyVisible ? historyCandidate : llmVisible ? remote.suggestion : "";
+      const acceptText = historyVisible ? historyCandidate.text : llmVisible ? remote.suggestion : "";
       const shown = Boolean(visible && geometry);
       stateRef.current = {
         visible: shown,
         kind: ghostKind,
         accept: shown ? acceptText : "",
+        ghost: shown ? ghostText : "",
         draft,
         turn: remote.turn,
         sessionId,
@@ -923,14 +1035,11 @@ window.__ModuleLoader__.load({
             if (!context || !caretAtEditorEnd(context.editor)) return;
             const base = typeof current.draft === "string" ? current.draft : "";
             const target = current.accept;
-            if (
-              typeof target !== "string" ||
-              target.length <= base.length ||
-              !target.startsWith(base)
-            ) {
+            const rest = typeof current.ghost === "string" ? current.ghost : "";
+            if (typeof target !== "string" || target.length <= base.length || rest.length === 0) {
               return;
             }
-            const chunk = nextAcceptChunk(target.slice(base.length));
+            const chunk = nextAcceptChunk(rest);
             if (!chunk) return;
             event.preventDefault();
             event.stopPropagation();
@@ -940,7 +1049,8 @@ window.__ModuleLoader__.load({
             // a second fast keypress must not advance from the stale prefix.
             current.draft = nextDraft;
             current.accept = target;
-            current.visible = nextDraft !== target;
+            current.ghost = rest.slice(chunk.length);
+            current.visible = Boolean(current.ghost && nextDraft !== target);
             try {
               actionsRef.current?.setDraft?.(nextDraft);
             } catch (error) {
@@ -1065,6 +1175,9 @@ window.__ModuleLoader__.load({
         reasoningEffort: "auto",
         contextMessages: 14,
         contextChars: 12_000,
+        predictionPreference: "",
+        toolSummaryEnabled: true,
+        historyCrossSession: false,
       });
       const [stats, setStats] = useState(null);
       const [notice, setNotice] = useState("");
@@ -1097,6 +1210,10 @@ window.__ModuleLoader__.load({
                 typeof next.reasoningEffort === "string" ? next.reasoningEffort : "auto",
               contextMessages: Number.isFinite(next.contextMessages) ? next.contextMessages : 14,
               contextChars: Number.isFinite(next.contextChars) ? next.contextChars : 12_000,
+              predictionPreference:
+                typeof next.predictionPreference === "string" ? next.predictionPreference : "",
+              toolSummaryEnabled: next.toolSummaryEnabled !== false,
+              historyCrossSession: next.historyCrossSession === true,
             });
             setLoadFailed(false);
             setError("");
@@ -1178,6 +1295,18 @@ window.__ModuleLoader__.load({
         setNotice("");
         setError("");
         setSettings((previous) => ({ ...previous, llmEnabled: event.target.checked }));
+      };
+
+      const changeOption = (field) => (event) => {
+        setNotice("");
+        setError("");
+        setSettings((previous) => ({ ...previous, [field]: event.target.checked }));
+      };
+
+      const changePreference = (event) => {
+        setNotice("");
+        setError("");
+        setSettings((previous) => ({ ...previous, predictionPreference: event.target.value }));
       };
 
       const changeContextNumber = (field) => (event) => {
@@ -1298,6 +1427,12 @@ window.__ModuleLoader__.load({
               contextChars: Number.isFinite(data.settings.contextChars)
                 ? data.settings.contextChars
                 : 12_000,
+              predictionPreference:
+                typeof data.settings.predictionPreference === "string"
+                  ? data.settings.predictionPreference
+                  : "",
+              toolSummaryEnabled: data.settings.toolSummaryEnabled !== false,
+              historyCrossSession: data.settings.historyCrossSession === true,
             });
           }
           setNotice(t("已保存，下一条预测生效。"));
@@ -1307,7 +1442,7 @@ window.__ModuleLoader__.load({
               saveError instanceof Error && saveError.message === "unsupported-reasoning-effort"
                 ? "所选模型不支持该推理强度，请改选“自动”或其他档位。"
                 : saveError instanceof Error && saveError.message === "invalid-settings"
-                  ? "设置值无效：请检查历史消息数（2–30）和上下文字符数（1000–30000）。"
+                  ? "设置值无效：请检查历史消息数（2–30）、上下文字符数（1000–30000）和预测偏好（不超过 600 字符）。"
                   : "保存失败，请稍后重试。",
             ),
           );
@@ -1505,6 +1640,76 @@ window.__ModuleLoader__.load({
             "div",
             { className: "dsh-cp-hintline" },
             t("这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。"),
+          ),
+        ),
+        h(
+          "div",
+          { className: "dsh-cp-field" },
+          h(
+            "label",
+            { className: "dsh-cp-field-label", htmlFor: "dsh-cp-preference" },
+            t("预测偏好（可选）"),
+          ),
+          h("textarea", {
+            id: "dsh-cp-preference",
+            className: "dsh-cp-textarea",
+            rows: 3,
+            maxLength: 600,
+            value: settings.predictionPreference,
+            placeholder: t("例如：回答尽量简洁；优先给出结论；代码示例用 Python。"),
+            onChange: changePreference,
+            disabled: saving,
+          }),
+          h(
+            "div",
+            { className: "dsh-cp-hintline" },
+            t("会作为参考偏好加入预测提示词，不改变安全规则；最多 600 字符。"),
+          ),
+        ),
+        h(
+          "div",
+          { className: "dsh-cp-field" },
+          h("div", { className: "dsh-cp-field-label" }, t("工具操作摘要")),
+          h(
+            "label",
+            { className: "dsh-cp-check" },
+            h("input", {
+              type: "checkbox",
+              checked: settings.toolSummaryEnabled,
+              onChange: changeOption("toolSummaryEnabled"),
+              disabled: saving,
+            }),
+            h("span", null, t("让模型参考本轮工具调用摘要（文件、操作记录、失败）")),
+          ),
+          h(
+            "div",
+            { className: "dsh-cp-hintline" },
+            t(
+              "只提取工具名、涉及文件、工作记录和失败数，不发送原始参数或输出；会增加少量 token。",
+            ),
+          ),
+        ),
+        h(
+          "div",
+          { className: "dsh-cp-field" },
+          h("div", { className: "dsh-cp-field-label" }, t("跨会话历史补全")),
+          h(
+            "label",
+            { className: "dsh-cp-check" },
+            h("input", {
+              type: "checkbox",
+              checked: settings.historyCrossSession,
+              onChange: changeOption("historyCrossSession"),
+              disabled: saving,
+            }),
+            h("span", null, t("同时参考同工作区的其他会话历史（仅本机）")),
+          ),
+          h(
+            "div",
+            { className: "dsh-cp-hintline" },
+            t(
+              "开启后，输入补全会从同工作区其他会话的用户消息中查找相似前缀；只在本机读取，不发给模型。",
+            ),
           ),
         ),
         stats

@@ -1,8 +1,8 @@
 # 验证记录
 
-- 日期：2026-12-19（含 Claude Style 层叠修复复测、0.2.0 准确度调优、0.3.0 可配置模型与 0.4.0 稳定性补强）；2026-12-22 增补 0.5.0（旧会话 catch-up、历史前缀补全与逐词接受）、0.5.1（历史补全定位、附件可见性修复）、0.5.2（输入后删空恢复、IME 临时隐藏）与 0.6.0（用量统计、独立模型预测开关、可调上下文与无人观看取消）
+- 日期：2026-12-19（含 Claude Style 层叠修复复测、0.2.0 准确度调优、0.3.0 可配置模型与 0.4.0 稳定性补强）；2026-12-22 增补 0.5.0（旧会话 catch-up、历史前缀补全与逐词接受）、0.5.1（历史补全定位、附件可见性修复）、0.5.2（输入后删空恢复、IME 临时隐藏）、0.6.0（用量统计、独立模型预测开关、可调上下文与无人观看取消）与 0.7.0（预测偏好、工具操作摘要、归一化与跨会话历史补全）
 - 运行环境：Windows；DeepSeek Harness 0.3.0-rc.4（桌面安装的 DSH 内核）
-- 插件：`dsh-composer-ghost-text@0.6.0`（桌面 profile 链接的本目录升级为 0.6.0；0.6.0 的 E2E 在隔离 profile 完成，桌面刷新页面或重新启用插件后加载新前端）
+- 插件：`dsh-composer-ghost-text@0.7.0`（桌面 profile 链接的本目录升级为 0.7.0；0.7.0 的 E2E 在隔离 profile 完成，桌面刷新页面或重新启用插件后加载新前端）
 
 ## 安装状态
 
@@ -30,7 +30,7 @@ node --test test/index.test.mjs
 
 - `index.js` 语法检查：通过
 - `client.js` 语法检查：通过
-- 单元测试：**34 项通过，0 项失败**（约 8.6 秒）
+- 单元测试：**38 项通过，0 项失败**（约 8.9 秒）
 
 覆盖内容：
 
@@ -47,10 +47,11 @@ node --test test/index.test.mjs
 - 0.5.1：新增静态回归测试「client anchors history completion after the last glyph and does not gate suggestions on attachments」，从 `client.js` 的 `measureCaretOverlay` 到 `measureOverlay` 之间断言定位使用 `rect.right - anchorRect.left` 且不含旧的 `rect.left - anchorRect.left`，并断言不再使用 `attachmentCount` 门控建议。
 - 0.5.2：新增静态回归测试覆盖：`isBlankDraft` 将空白/换行视为空草稿；清除建议的 effect 不再依赖 `draft`，只在发送阶段触发；可见性改用 `blankDraft`；IME 组合只临时隐藏、不调用 `postDismiss`；`Escape` 与 `Tab` 仍显式结束建议。
 - 0.6.0：验证 `llmEnabled` 独立开关（关闭后不启动模型调用，但仍下发本会话历史）、`contextMessages` / `contextChars` 的可调范围（2–30 / 1,000–30,000）、用量统计路由的鉴权、GET 与 POST 重置、非法值拒绝，统计中的 calls / token / outcome / accepted / dismissed、`buildTranscript` 尊重可调上限，以及最后一个 SSE 订阅断开时会取消在途调用、重连后可再次补发。
+- 0.7.0：新增 `buildToolSummary` / `buildUserPrompt` 测试，验证工具摘要只统计最近一轮的 `tool-call`、按次数排序、文件名去重、错误计数、700 字符上限，且不泄露原始工具输出或旧轮次；验证带 `predictionPreference` 的 `<prediction_preference>` 段、带 `toolSummaryEnabled` 的 `<tool_activity>` 段仅在启用时出现且数据中的闭合标签会被转义。新增跨会话历史测试：只合并同 `cwd` 的 `delegationDepth === 0` 根会话、跳过其它工作区与子代理、去重、当前会话条目保持在后，并验证同工作区另一个会话发消息时会向已订阅会话重新广播 `history`。读取设置校验覆盖 `predictionPreference` 长度/控制字符、`toolSummaryEnabled` 与 `historyCrossSession`。
 
 ## 真实界面端到端验收
 
-> 0.6.0 的浏览器验收见下文「用量统计、独立模型预测开关与可调上下文（0.6.0）」；0.5.2 的浏览器验收见「输入后删空恢复与 IME 处理修复（0.5.2）」；其余小节保留 0.5.0 / 0.5.1 及更早版本的原始记录。
+> 0.7.0 的浏览器验收见下文「预测偏好、工具操作摘要与跨会话历史（0.7.0）」；0.6.0 的浏览器验收见「用量统计、独立模型预测开关与可调上下文（0.6.0）」；0.5.2 的浏览器验收见「输入后删空恢复与 IME 处理修复（0.5.2）」；其余小节保留 0.5.0 / 0.5.1 及更早版本的原始记录。
 
 方式：通过真实浏览器打开隔离实例的 DSH Web UI，用真实模型（测试中使用 DeepSeek-V4.1-Flash）在标准主题下进行了 6 轮对话，并在浏览器里直接按 `Tab`、`Shift+Tab`、`Esc`、输入内容、切换会话。发现 Claude Style 层叠问题后，又在启用 `dsh-claude-style@0.23.4` 的隔离实例中额外进行了 2 轮对话；0.3.0 的设置页与配置后预测也在启用 `dsh-claude-style@0.23.4` 的隔离实例中单独验收。涉及建议可见性、草稿内容、placeholder、网络请求与 DOM 的断言均在页面内读取。**0.1.0–0.3.0 的 E2E 证据见下文；0.4.0 的改动以单元测试、语法检查与宿主热重载验证为主，未重跑整轮浏览器矩阵；0.5.0 在清理掉调试日志的干净构建上重新做了真实页面 E2E，见“旧会话 catch-up 与历史前缀补全（0.5.0）”。**
 
@@ -166,6 +167,17 @@ node --test test/index.test.mjs
   - 把焦点放回编辑器并把光标置于草稿末尾：按 `→` 后草稿变为 `请用一句话解释`、历史后缀变为 `什么是栈。`；按 `Tab` 后草稿变为 `请用一句话解释什么是栈。`、overlay 隐藏、没有发送。3 秒左右的 LLM 建议延迟、历史补全无网络请求、附件可见性等 0.5.x 已验收路径未出现回退。
 - 说明：0.6.0 设置页的全屏截图多次遇到 `PageUnresponsiveError`（15 秒超时，未保存成功），但页面 JavaScript、设置保存、刷新/重置和 DOM 断言均正常；因此本版没有新增设置页截图。无人观看取消、`llmEnabled=false` 无模型调用和统计清零在自动化中验证，浏览器 E2E 未注入真实的网络失败或强制中断模型流。
 
+### 预测偏好、工具操作摘要与跨会话历史（0.7.0）
+
+- 触发：用户确认“继续做 0.7.0 吧”（m08388），按 0.6.0 后给出的 0.7.0 方案实现“更准 + 可解释”的三项能力：预测偏好、工具操作摘要，以及历史补全的归一化匹配与同工作区跨会话候选。模型上下文仍然只来自当前会话，跨会话只用于本地历史补全且默认关闭。
+- 实现补充：新增 `predictionPreference`（默认空，0–600 字符，去掉首尾空白，拒绝控制字符）、`toolSummaryEnabled`（默认开启）、`historyCrossSession`（默认关闭）三个设置；`buildToolSummary` 只读最近一次真实用户消息之后的 `tool-call` 和 `tool` 消息的 `isError`，生成 ≤700 字符的确定性摘要（工具调用数、工具名 × 次数、错误数、最多 4 个文件名、最多 3 条 `description` 备注），不包含工具参数原文、工具结果或文件内容。摘要和偏好作为带标签的不可信上下文由 `buildUserPrompt` 加入同一个用户消息。Host 的 `historyEvent` 在开启跨会话时合并同工作区、`delegationDepth === 0` 的其它根会话（每个最多 30 条、合计最多 12,000 字符、去重），并保留当前会话条目在后；`broadcastWorkspaceHistory` 在任一同工作区根会话发出 `user/message` 时刷新其它已订阅会话的历史；子代理会话不参与。浏览器端 `normalizeHistoryText` 统一全角 ASCII、表意空格、大小写与连续空白后再做前缀匹配，`pickHistorySuggestion` 返回 `{ text, suffix }`。
+- 自动化：`node --check index.js`、`node --check client.js` 通过；`node --test test/index.test.mjs` **38 项通过，0 项失败**（约 8.9 秒）。
+- 隔离环境与真实浏览器 E2E：临时 profile `ghost-0.7.0-e2e`（从 `web` 复制，链接本插件与 `dsh-opencode-go`，DeepSeek-V4.1-Flash / 推理 low），端口 39127；测试会话位于默认工作区，`session-916ae16a-a73d-48e3-abbe-50825dde2afe`（“解释什么是栈”）与 `session-fb210abe-7e8b-49e0-a8e4-c0db5f641d79`（新建会话）。
+  - 设置页通过真实页面打开：新增的“预测上下文”、预测偏好 textarea、工具操作摘要 checkbox、跨会话历史 checkbox 均显示；将偏好设为 `请尽量简短，直接给出结论。`，打开工具操作摘要和跨会话历史并保存，toast 显示 `已保存，下一条预测生效。`，`GET /composer-predictions/settings` 返回 `predictionPreference`、`toolSummaryEnabled: true`、`historyCrossSession: true`，其余字段保持默认（上下文 14 / 12,000）。
+  - 在“解释什么是栈”会话发送 `请只用一句话解释：什么是栈？`，约 5 秒后空输入框出现 LLM 建议 `请只用一句话解释：什么是队列？`（`kind=llm`, `visible=true`）；按 `Tab` 后草稿变为该建议、overlay 隐藏且没有发送，stats 的 `accepted` 从 0 变为 1（`calls=1`, `shown=1`, input 1,433 / output 59 / reasoning 49 tokens）。全选删除并输入 `请只用一句` 后，本地历史补全显示 `话解释：什么是栈？`（`kind=history`）。
+  - 点击“新建会话”切到 `session-fb210abe...`，在空草稿中输入 `请只用一句`，立即出现 `kind=history` 的 `话解释：什么是栈？`，证明跨会话历史补全在真实 UI 生效。截图已归档为 [cross-session-history.png](cross-session-history.png)。
+  - 说明：真实 E2E 验证了设置保存、带新设置的 LLM 建议生成、Tab 接受和跨会话历史补全；没有在真实对话中构造“上一轮调用工具后再预测”的场景来观察摘要效果，`buildToolSummary` 与提示词注入由单元测试覆盖。归一化匹配在真实 E2E 中只使用了精确前缀（`请只用一句`），全半角/大小写/空白等价与跨会话边界（其它工作区、子代理）由新增单测覆盖。设置页截图再次遇到 `PageUnresponsiveError`，但 DOM/API/保存均正常。测试结束后临时 profile、测试会话、宿主进程与 `.ghost-research` 均已清理。
+
 ## 已知边界与未覆盖项
 
 - 本次 E2E 的窗口为 1430×789：标准主题 6 轮、Claude Style 浅色主题 2 轮。用户实际使用的深色桌面主题中已确认问题现象并据 Claude Style 样式完成修复，但修复后的深色界面没有逐项截图验收；其他缩放、窄窗口与更多主题依赖同一套 placeholder 几何及 `--dsw-alias-*` 变量，同样未逐项覆盖。
@@ -174,7 +186,7 @@ node --test test/index.test.mjs
 - 测试模型是 DeepSeek 账号下的 DeepSeek-V4.1-Flash；其他 provider / model 的路由兼容性未单独验证。0.3.0 的模型下拉来自当前 DSH 配置的 provider/model 目录；0.4.0 起固定模型如果在保存后变得不可用，预测会先回退当前会话模型一次，仍不可用就保持安静；模型目录里部分 provider 失败时，其余选项仍可选。选择“自动”推理时优先 `medium → low → high → max`；若拿不到路由或模型没有返回可用文本，则这一轮保持安静。
 - 仅支持桌面 / 电脑网页版键盘操作；没有实现触屏“空格接受”。
 - 预测是每轮最多一次的后台辅助调用，会把最近一段纯文本发给当前模型提供方，可能产生额外 token 消耗，也不保证每轮都有建议。
-- LLM 建议、`handledTurns`、catch-up 缓存与用量统计只保存在宿主内存中，不写入会话记录；重启宿主后旧建议文本与统计消失，但打开旧的 completed 会话时可能为同一 turn 再生成一次建议（“已处理”状态未持久化）。历史补全只来自当前会话的用户消息，不是模型预测。
+- LLM 建议、`handledTurns`、catch-up 缓存与用量统计只保存在宿主内存中，不写入会话记录；重启宿主后旧建议文本与统计消失，但打开旧的 completed 会话时可能为同一 turn 再生成一次建议（“已处理”状态未持久化）。历史补全不是模型预测，默认只来自当前会话；0.7.0 开启跨会话后来自同工作区根会话的 `user/message`。
 - 0.6.0 的用量统计中，token 数来自模型流返回的 `usage`，提供方不返回时为 0；`calls` 只在请求进入模型流后计数，准备阶段失败、没有路由或被开关跳过不增加 `calls`。统计只限当前插件进程，无法跨重启或跨设备汇总。
-- 0.5.0 未纳入参考项目中的行内停顿续写、跨会话历史、热词排行、可自定义键位等功能；当前 `Tab`、`→` 为固定键位，历史匹配为字面且区分大小写的前缀匹配；关闭“启用输入框预测”会同时停用 LLM 预测和历史补全。
+- 0.7.0 已纳入归一化匹配与可选的跨会话历史；仍未纳入参考项目中的行内停顿续写、热词排行、可自定义键位等功能，当前 `Tab`、`→` 为固定键位，关闭“启用输入框预测”会同时停用 LLM 预测和历史补全。跨会话历史仅覆盖同 `cwd` 且 `delegationDepth === 0` 的已加载根会话；尚未加载或仅存在于其它工作区的会话不会进入候选。
 - 旧会话 catch-up 依赖宿主 `session.readEvents` 与当前 DSH 日志格式；不读取其他会话、不跨工作区共享内容。模型 / 服务不可达时静默跳过。
