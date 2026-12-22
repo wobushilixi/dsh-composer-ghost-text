@@ -3,9 +3,9 @@
  * Renders a whisper-quiet next-message suggestion inside the empty composer.
  * It is only a preview: pressing Tab writes the suggestion into the real
  * draft through InputActions.setDraft (editable, unsent), and every other key
- * path (typing, IME, attachments, Escape, a new turn) dismisses it for good,
- * including across session switches and reloads. With no suggestion, Tab and
- * the native placeholder behave as usual.
+ * path (typing, IME, Escape, a new turn) dismisses it for good, including
+ * across session switches and reloads. Attachments do not hide it. With no
+ * suggestion, Tab and the native placeholder behave as usual.
  */
 window.__ModuleLoader__.load({
   id: "dsh-composer-ghost-text",
@@ -386,7 +386,7 @@ window.__ModuleLoader__.load({
       const height = rect.height > 0 ? rect.height : lineHeight;
       const round = (value) => Math.round(value * 100) / 100;
       return {
-        left: round(rect.left - anchorRect.left),
+        left: round(rect.right - anchorRect.left),
         top: round(rect.top - anchorRect.top),
         width: round(width),
         height: round(height),
@@ -477,9 +477,6 @@ window.__ModuleLoader__.load({
       const inputActions = props.inputActions;
       const useInput = props.useInput;
       const draft = typeof useInput === "function" ? useInput((state) => state?.draft ?? "") : "";
-      const attachmentCount = typeof useInput === "function"
-        ? useInput((state) => state?.attachmentIds?.length ?? 0)
-        : 0;
       const phase = typeof useInput === "function" ? useInput((state) => state?.phase ?? "inert") : "inert";
 
       const hostRef = useRef({});
@@ -621,24 +618,24 @@ window.__ModuleLoader__.load({
         };
       }, [sessionId]);
 
-      // A suggestion belongs to the turn that just completed. Anything the
-      // user does to the composer before accepting it dismisses that turn's
-      // suggestion for good, even if they later erase what they typed.
+      // A suggestion belongs to the turn that just completed. Editing the
+      // draft or submitting dismisses that turn's suggestion for good, even if
+      // the user later erases what they typed. Attachments deliberately do not
+      // dismiss it: a suggestion can still be useful for the attached work.
       useEffect(() => {
         if (remote.sid !== sessionId || remote.turn === null || remote.turn === undefined) return;
-        if (draft !== "" || attachmentCount > 0 || phase !== "plain") {
+        if (draft !== "" || phase !== "plain") {
           const turn = remote.turn;
           setDismissedTurn((previous) => (previous === turn ? previous : turn));
           postDismiss(sessionId, turn);
         }
-      }, [draft, attachmentCount, phase, remote.sid, remote.turn, sessionId]);
+      }, [draft, phase, remote.sid, remote.turn, sessionId]);
 
       const ready = remote.sid === sessionId && remote.status === "ready" && typeof remote.suggestion === "string";
       const llmVisible = Boolean(
         styleReady &&
         ready &&
         draft === "" &&
-        attachmentCount === 0 &&
         phase === "plain" &&
         dismissedTurn !== remote.turn,
       );
@@ -646,7 +643,6 @@ window.__ModuleLoader__.load({
         styleReady &&
         historyState.sid === sessionId &&
         historyState.enabled &&
-        attachmentCount === 0 &&
         phase === "plain" &&
         draft !== "" &&
         draft !== historyDismissedDraft
@@ -728,7 +724,6 @@ window.__ModuleLoader__.load({
         remote.turn,
         draft,
         historyCandidate,
-        attachmentCount,
         phase,
       ]);
 

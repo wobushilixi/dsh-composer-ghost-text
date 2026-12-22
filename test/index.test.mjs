@@ -178,6 +178,23 @@ test("client ghost layer stacks above themed composer input surfaces", async () 
   );
 });
 
+test("client anchors history completion after the last glyph and does not gate suggestions on attachments", async () => {
+  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+  // The last glyph's range rect starts at the glyph itself. For the ghost to
+  // begin after the draft (e.g. after "这个"), it must be positioned at the
+  // range's right edge instead of its left edge.
+  const caretStart = client.indexOf("function measureCaretOverlay");
+  const overlayStart = client.indexOf("function measureOverlay");
+  assert.ok(caretStart >= 0 && overlayStart > caretStart);
+  const caretSource = client.slice(caretStart, overlayStart);
+  assert.match(caretSource, /left: round\(rect\.right - anchorRect\.left\)/);
+  assert.doesNotMatch(caretSource, /left: round\(rect\.left - anchorRect\.left\)/);
+  // A finished reply can still be followed by a useful suggestion when the
+  // user has already attached files or images; those states must not hide the
+  // LLM or history suggestions or dismiss the turn.
+  assert.doesNotMatch(client, /attachmentCount/);
+});
+
 class FakeResponse extends EventEmitter {
   constructor() {
     super();

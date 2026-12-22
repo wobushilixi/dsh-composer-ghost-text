@@ -1,8 +1,8 @@
 # 验证记录
 
-- 日期：2026-12-19（含 Claude Style 层叠修复复测、0.2.0 准确度调优、0.3.0 可配置模型与 0.4.0 稳定性补强）；2026-12-22 增补 0.5.0（旧会话 catch-up、历史前缀补全与逐词接受）
+- 日期：2026-12-19（含 Claude Style 层叠修复复测、0.2.0 准确度调优、0.3.0 可配置模型与 0.4.0 稳定性补强）；2026-12-22 增补 0.5.0（旧会话 catch-up、历史前缀补全与逐词接受）与 0.5.1（历史补全定位、附件可见性修复）
 - 运行环境：Windows；DeepSeek Harness 0.3.0-rc.4（桌面安装的 DSH 内核）
-- 插件：`dsh-composer-ghost-text@0.5.0`（桌面 profile 链接的本目录已升级为 0.5.0；运行中的桌面进程尚未重启加载新代码，0.5.0 的 E2E 在隔离 profile 完成）
+- 插件：`dsh-composer-ghost-text@0.5.1`（桌面 profile 链接的本目录已升级为 0.5.1；0.5.1 的 E2E 在隔离 profile 完成，桌面需刷新 / 重启加载新前端）
 
 ## 安装状态
 
@@ -30,7 +30,7 @@ node --test test/index.test.mjs
 
 - `index.js` 语法检查：通过
 - `client.js` 语法检查：通过
-- 单元测试：**28 项通过，0 项失败**（约 5.65 秒）
+- 单元测试：**29 项通过，0 项失败**（约 5.61 秒）
 
 覆盖内容：
 
@@ -44,6 +44,7 @@ node --test test/index.test.mjs
 - 可配置路由与推理（0.3.0）：`configurePrediction` / `activeRoute` 验证了固定路由、无效覆盖回退当前会话模型、显式推理档与自动档；`readPredictionSettings` / `validatePredictionSettingsInput` 验证了默认值、字段归一与非法设置拒绝；settings 路由测试通过真实 `configEditor.edit` 形状写回配置，并验证了某个 provider 的模型目录失败不会拖垮其他 provider。
 - 稳定性补强（0.4.0）：新增断言验证三个 HTTP 路由都在 `webServer` 注册边界声明鉴权；固定预测路由无法准备时只回退当前会话模型一次（不会无限重试）；预测流被截断（`max-tokens`）时不产生建议；解构目录时的 provider/model 并发查询与失败隔离、显式推理档保存校验、dismiss 竞争与重试去重等逻辑与旧测试共同运行。
 - 0.5.0：`extractUserHistory` 验证只保留近期用户文本、跳过系统提醒和超长消息；`findCatchUpTurn` 验证异步分块倒序扫描找到最新 completed turn；旧会话首次打开只 catch-up 一次且 dismiss 粘滞；ready 后重连只重放不重复调用模型；running agent 延后到 idle；会话尚在加载或事件日志为空时退避重试直到成功或终止。
+- 0.5.1：新增静态回归测试「client anchors history completion after the last glyph and does not gate suggestions on attachments」，从 `client.js` 的 `measureCaretOverlay` 到 `measureOverlay` 之间断言定位使用 `rect.right - anchorRect.left` 且不含旧的 `rect.left - anchorRect.left`，并断言不再使用 `attachmentCount` 门控建议。
 
 ## 真实界面端到端验收
 
@@ -70,7 +71,7 @@ node --test test/index.test.mjs
 
 第一轮验收时，“忽略”状态只保存在浏览器组件里，没有告诉宿主。于是按 `Esc` 后切到另一个会话再回来，组件重新挂载，从宿主仍为 `ready` 的状态里又把同一条已忽略建议显示出来；开始输入后清空草稿也有同样的复活风险。
 
-修复方式是新增同源 `POST /composer-predictions/dismiss`，请求体为 `{ sessionId, turn }`；宿主只清除与当前轮次完全匹配的 `ready` / `pending` 状态，客户端在接受、`Esc`、开始输入/添加附件等隐藏场景通知宿主。修复后重新启动隔离实例并复测：`Esc`、输入忽略、`Tab` 接受三条路径都收到 `200 cleared:true`，清空草稿、切换会话再回来均不再复活；同时未处理的建议仍能跨会话保留。
+修复方式是新增同源 `POST /composer-predictions/dismiss`，请求体为 `{ sessionId, turn }`；宿主只清除与当前轮次完全匹配的 `ready` / `pending` 状态，客户端在接受、`Esc`、开始输入等隐藏场景通知宿主（0.5.1 起添加附件不再隐藏建议）。修复后重新启动隔离实例并复测：`Esc`、输入忽略、`Tab` 接受三条路径都收到 `200 cleared:true`，清空草稿、切换会话再回来均不再复活；同时未处理的建议仍能跨会话保留。
 
 ### Claude Style 兼容性修复与复测
 
@@ -122,12 +123,22 @@ node --test test/index.test.mjs
   - 历史前缀：草稿“请只用一句”时本地淡显“话回答：什么是递归？”并提示 `Tab 填入 → 逐词`；`Tab` 填入完整句、overlay 隐藏、未发送；清空后重输前缀可再次出现；`→` 依次为“请只用一句话”+“回答：什么是递归？”→“请只用一句话回答：”+“什么是递归？”。光标移到草稿中间时 `→` 只移光标、草稿不变；中间位置按 `Tab` 时草稿不变、焦点正常移到下一个按钮。截图见 [history-prefix-completion.png](history-prefix-completion.png)。
   - 修复的几何问题：首次实测发现历史补全逻辑命中但 overlay 不显示，原因是末尾 collapsed Range 在 Chromium contenteditable 返回空 rect；改为测最后非空文本节点的末字符 rect 后，以上 E2E 全部通过。
   - 调试期观察到：首次连上刚恢复 / 切换的旧会话时 catch-up 有时未立即出现；加入读取上限与退避重试并清理调试日志后，在干净构建上重复多次冷切换，2–3 秒内均出现。早期一次失败未保留可复现条件，因此重试与超时是防御性兜底，不宣称完全消除该根因。
-- 自动化：`node --check index.js`、`node --check client.js` 通过；`node --test test/index.test.mjs` **28 项通过，0 项失败**（约 5.65 秒）。浏览器验收覆盖标准主题、单会话；Claude Style 与深色主题未在 0.5.0 重跑，沿用 0.4.0 之前的兼容性证据。
+- 自动化：`node --check index.js`、`node --check client.js` 通过；`node --test test/index.test.mjs` **28 项通过，0 项失败**（约 5.65 秒；0.5.1 新增 1 项后为 29 项）。浏览器验收覆盖标准主题、单会话；Claude Style 与深色主题未在 0.5.0 重跑，沿用 0.4.0 之前的兼容性证据。
+
+### 历史补全定位与附件可见性修复（0.5.1）
+
+- 触发：用户反馈两处问题——输入时历史补全与已输入文字重叠、看不到完整内容；以及同时带有文件与图片附件时不会再显示建议。
+- 根因 1（重叠）：`measureCaretOverlay` 用最后一个字符的 Range 左边界（`rect.left - anchorRect.left`）作为历史补全起点，而宽度却从右边界计算。实测输入「这个」时末字「个」的 rect 为 `[346.7, 360.7]`，起点落在 346.7，ghost 的第一个字就压在「个」上，形成与用户截图一致的重叠。改为 `rect.right - anchorRect.left` 后，末尾字符之后的起点正确；干净构建上草稿「请用一句话」时 host rect `[402.7, 658, 664.3, 19]`、ghost rect `[402.7, 655.5, 98, 24]`，淡显「解释什么是栈。」紧接在草稿之后，无重叠。
+- 根因 2（附件）：组件把 `attachmentCount === 0` 同时用于 LLM 建议、历史补全的可见性条件，并在 `attachmentCount > 0` 时向宿主发送 dismiss。结果只要输入框已有待发送文件或图片，建议就被隐藏且当轮被忽略。现在删除 `attachmentCount` 订阅及其可见性/自动忽略门控；添加附件不再隐藏或清除建议，显式 `Esc` / 开始输入 / 发送仍按原逻辑处理。
+- 自动化：`node --check index.js`、`node --check client.js` 通过；`node --test test/index.test.mjs` **29 项通过，0 项失败**（约 5.61 秒）。
+- 干净构建隔离 E2E（端口 39126；DeepSeek-V4.1-Flash；复用 `ghost-bug-e2e` profile 与测试会话）：重启清理完 debug 日志的宿主后，打开已完成会话，3 秒出现 catch-up LLM 建议「数组和链表有什么区别？请一句话说明。」；通过真实文件输入同时附着 `note.txt`（47B）与 96×64 图片后，LLM 建议仍为 `visible=true`；鼠标点击输入框并输入「请用一句话」后，历史补全显示「解释什么是栈。」、提示 `Tab 填入 → 逐词`，两个附件仍在；按 `Tab` 后草稿变为「请用一句话解释什么是栈。」、ghost 隐藏、附件仍为 2 个且没有自动发送。截图见 [attachments-prediction.png](attachments-prediction.png) 与 [history-prefix-completion.png](history-prefix-completion.png)。
+- 调试期（同一逻辑、含 debug 日志的构建）也验证了：附件下按 `Tab` 接受 LLM 建议后草稿填入、附件不清空、不发送；点击发送后附件清空，下一轮 7 秒左右出现新 LLM 建议。清理 debug 后的最终构建未重复点击发送，仅验证以上静态/附件/Tab 路径。
+- 说明：测试中一次截图调用遇到 `PageUnresponsive` 15 秒超时，但页面 JavaScript 与 DOM 正常，稍后重试成功；该现象不影响插件逻辑。另一次失败是最终脚本最初输入了当前会话历史里不存在的「请只用一句」（实际历史句为「请用一句话解释什么是栈。」），因此没有补全，属于预期行为；改回真实前缀后通过。
 
 ## 已知边界与未覆盖项
 
 - 本次 E2E 的窗口为 1430×789：标准主题 6 轮、Claude Style 浅色主题 2 轮。用户实际使用的深色桌面主题中已确认问题现象并据 Claude Style 样式完成修复，但修复后的深色界面没有逐项截图验收；其他缩放、窄窗口与更多主题依赖同一套 placeholder 几何及 `--dsw-alias-*` 变量，同样未逐项覆盖。
-- `Ctrl+Tab`、`Alt+Tab`、`Meta+Tab`、输入法组合输入、添加附件三条“不要接管”的路径由 `keydown` / 输入阶段判断实现覆盖，未在真实浏览器中逐一触发；其中 `Shift+Tab` 已实测。
+- `Ctrl+Tab`、`Alt+Tab`、`Meta+Tab`、输入法组合输入三条“不要接管”的路径由 `keydown` / 输入阶段判断实现覆盖，未在真实浏览器中逐一触发；其中 `Shift+Tab` 已实测。添加文件 / 图片附件在 0.5.1 的真实浏览器 E2E 中已覆盖（见上文）。
 - 未在浏览器 E2E 中强制制造模型超时、HTTP 失败、`NONE` 回答或断线重连；这些路径有对应的服务端超时、状态清理、空值清洗与客户端退避重连实现，以及 0.4.0 新增的截断流拒绝、失败回退与鉴权单元测试，但没有做真实网络故障注入。0.4.0 的浏览器交互新分支（dismiss 重试、输入法复位、设置页部分目录失败提示）也没有重新做完整页面回归。
 - 测试模型是 DeepSeek 账号下的 DeepSeek-V4.1-Flash；其他 provider / model 的路由兼容性未单独验证。0.3.0 的模型下拉来自当前 DSH 配置的 provider/model 目录；0.4.0 起固定模型如果在保存后变得不可用，预测会先回退当前会话模型一次，仍不可用就保持安静；模型目录里部分 provider 失败时，其余选项仍可选。选择“自动”推理时优先 `medium → low → high → max`；若拿不到路由或模型没有返回可用文本，则这一轮保持安静。
 - 仅支持桌面 / 电脑网页版键盘操作；没有实现触屏“空格接受”。
