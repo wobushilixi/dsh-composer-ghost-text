@@ -8,12 +8,13 @@ bounded rewrite-prompt approach were designed after studying `dsh-better-input`
 below. Learned behaviour in both cases is an adapted rewrite for this plugin's
 overlay architecture, not a bundled copy of either project.
 
-In version 0.10.0, the structure and wording of the empty-composer prediction
-prompt were informed by the publicly visible fallback prompt for Codex's
-prompt suggestions in OpenAI Codex PR #47911
-(<https://github.com/openai/codex/pull/47911>, Apache-2.0). The prompt in this
-plugin was rewritten for DeepSeek Harness and its context limits; no Codex
-code is included.
+In versions 0.10.0 and 0.11.0, the structure and wording of the empty-composer
+prediction prompt were informed by the publicly visible fallback prompt for
+Codex's prompt suggestions in OpenAI Codex PR #47911
+(<https://github.com/openai/codex/pull/47911>, Apache-2.0). Version 0.11.0
+extends the earlier-turn digest with short assistant outcomes and adds a
+content-free writing-length hint. The prompt in this plugin was rewritten for
+DeepSeek Harness and its context limits; no Codex code is included.
 
 ## dsh-suggest-ghost
 

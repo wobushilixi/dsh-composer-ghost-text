@@ -8,12 +8,13 @@ import {
   activeRoute,
   apply,
   buildConversationContext,
-  buildEarlierUserBrief,
+  buildEarlierConversationBrief,
   buildOptimizeContext,
   buildOptimizeUserPrompt,
   buildToolSummary,
   buildTranscript,
   buildUserPrompt,
+  buildUserStyleHint,
   choosePredictionReasoning,
   configurePrediction,
   CONTINUE_ROUTE,
@@ -115,33 +116,91 @@ test("buildTranscript bounds message count and total characters from the tail", 
   );
 });
 
-test("buildEarlierUserBrief keeps the original goal and the closest older user requests", () => {
+test("buildTranscript keeps both ends of an oversized message and avoids an orphaned assistant start", () => {
+  const long = "GOAL_START " + "x".repeat(3_000) + " TAIL_REQUIREMENT";
+  const clipped = buildTranscript(
+    [
+      { role: "user", content: text(long) },
+      { role: "assistant", content: text("short reply") },
+    ],
+    { maxMessages: 2, maxContextChars: 12_000 },
+  );
+  assert.match(clipped, /GOAL_START/);
+  assert.match(clipped, /TAIL_REQUIREMENT/);
+  assert.match(clipped, /…/);
+  assert.ok(clipped.length < long.length);
+
+  const orphanMessages = [
+    { role: "user", content: text("a".repeat(200)) },
+    { role: "assistant", content: text("old-should-be-dropped " + "b".repeat(2_200)) },
+    { role: "user", content: text("new-user-request") },
+    { role: "assistant", content: text("new-assistant-reply") },
+  ];
+  const orphan = buildTranscript(orphanMessages, { maxMessages: 10, maxContextChars: 2_400 });
+  assert.ok(orphan.startsWith("User:\n"));
+  assert.match(orphan, /new-user-request/);
+  assert.match(orphan, /new-assistant-reply/);
+  assert.doesNotMatch(orphan, /old-should-be-dropped/);
+});
+
+test("buildEarlierConversationBrief keeps the original goal and recent request/outcome pairs", () => {
   const messages = [
     { role: "user", content: text("原始目标：把整个项目的界面改得高级一点，并保留所有原有功能。") },
-    { role: "assistant", content: text("assistant prose must not be included") },
+    { role: "assistant", content: text("初版已完成：页面视觉更新，功能保持不变。") },
     { role: "user", content: text("<system-reminder>internal</system-reminder>") },
     { role: "user", content: text("  第一个   修改要求  ") },
-    { role: "assistant", content: text("done") },
+    { role: "assistant", content: text("第一个要求已改好：统一了按钮圆角。") },
     { role: "user", content: text("第二个修改要求") },
-    { role: "assistant", content: text("done") },
+    { role: "assistant", content: text("第二个要求已完成：增加悬停反馈。") },
     { role: "user", content: text("第三个修改要求（最近的较早消息）") },
+    { role: "assistant", content: text("第三个要求已处理并验证。") },
+    { role: "user", content: text("latest request") },
     { role: "assistant", content: text("latest reply") },
   ];
-  const brief = buildEarlierUserBrief(messages, { beforeIndex: 8, maxChars: 120 });
-  assert.ok(brief.length <= 120);
+  const brief = buildEarlierConversationBrief(messages, { beforeIndex: 9, maxChars: 700 });
+  assert.ok(brief.length <= 700);
   assert.match(brief, /User: 原始目标/);
+  assert.match(brief, /Assistant outcome: 初版已完成/);
+  assert.match(brief, /User: 第一个 修改要求\nAssistant outcome: 第一个要求已改好/);
   assert.match(brief, /User: 第三个修改要求/);
+  assert.match(brief, /Assistant outcome: 第三个要求已处理并验证。/);
   assert.match(brief, /User: 第二个修改要求/);
-  assert.doesNotMatch(brief, /assistant prose|system-reminder/);
+  assert.doesNotMatch(brief, /system-reminder|latest request|latest reply/);
   assert.ok(brief.indexOf("原始目标") < brief.indexOf("第二个修改要求"));
   assert.ok(brief.indexOf("第二个修改要求") < brief.indexOf("第三个修改要求"));
 
-  assert.equal(buildEarlierUserBrief(null), "");
-  assert.equal(buildEarlierUserBrief(messages, { beforeIndex: 0 }), "");
-  assert.equal(buildEarlierUserBrief(messages, { maxChars: 0 }), "");
+  const tight = buildEarlierConversationBrief(messages, { beforeIndex: 9, maxChars: 150 });
+  assert.ok(tight.length <= 150);
+  assert.match(tight, /User: 原始目标/);
+  assert.match(tight, /Assistant outcome: 初版已完成/);
+  assert.doesNotMatch(tight, /^Assistant/);
+  assert.equal(buildEarlierConversationBrief(null), "");
+  assert.equal(buildEarlierConversationBrief(messages, { beforeIndex: 0 }), "");
+  assert.equal(buildEarlierConversationBrief(messages, { maxChars: 0 }), "");
 });
 
-test("buildConversationContext reserves a bounded digest for the user's earlier messages", () => {
+test("buildUserStyleHint summarizes recent user message lengths without leaking their content", () => {
+  const messages = [
+    { role: "user", content: text("short") },
+    { role: "assistant", content: text("ignored assistant text") },
+    { role: "user", content: text("x".repeat(90)) },
+    { role: "user", content: text("y".repeat(100)) },
+    { role: "user", content: text("<system-reminder>not a real message</system-reminder>") },
+    { role: "user", content: text("z".repeat(110)) },
+    { role: "user", content: text("q".repeat(120)) },
+    { role: "user", content: text("r".repeat(130)) },
+  ];
+  const style = buildUserStyleHint(messages);
+  assert.equal(
+    style,
+    "Recent user messages sampled: 6; typical length: 105 characters (range 5–130); 5 of 6 are 80+ characters.",
+  );
+  assert.doesNotMatch(style, /short|xxxx|not a real message/);
+  assert.equal(buildUserStyleHint([{ role: "user", content: text("only one") }]), "");
+  assert.equal(buildUserStyleHint(null), "");
+});
+
+test("buildConversationContext reserves a bounded digest of earlier requests and outcomes", () => {
   const messages = [
     { role: "user", content: text("请重做整个网站，保留支付、订单、客服入口和所有旧链接，并新增香港加速节点。") },
   ];
@@ -153,26 +212,45 @@ test("buildConversationContext reserves a bounded digest for the user's earlier 
   const context = buildConversationContext(messages, { maxMessages: 4, maxContextChars: 12_000 });
   assert.ok(context.transcript.length > 0);
   assert.ok(context.transcript.length <= 9_600);
-  assert.ok(context.earlierUserMessages.length <= 2_400);
-  assert.match(context.earlierUserMessages, /请重做整个网站/);
-  assert.ok(context.earlierUserMessages.includes("user-37"));
+  assert.ok(context.earlierConversation.length <= 2_400);
+  assert.ok(context.transcript.length + context.earlierConversation.length <= 12_000);
+  assert.match(context.earlierConversation, /请重做整个网站/);
+  assert.match(context.earlierConversation, /Assistant outcome: assistant-0 /);
+  assert.match(context.earlierConversation, /Assistant outcome: assistant-38 /);
+  assert.ok(context.earlierConversation.includes("user-37"));
   assert.ok(context.transcript.includes("user-39"));
-  assert.doesNotMatch(context.earlierUserMessages, /assistant-/);
+  assert.doesNotMatch(context.earlierConversation, /user-38|latest assistant reply/);
   assert.match(context.transcript, /latest assistant reply/);
+  assert.match(
+    context.userStyle,
+    /^Recent user messages sampled: 6; typical length: 908 characters \(range 908–908\); 6 of 6 are 80\+ characters\.$/,
+  );
 
   const tiny = buildConversationContext(messages, { maxMessages: 4, maxContextChars: 1000 });
-  assert.equal(tiny.earlierUserMessages, "");
+  assert.equal(tiny.earlierConversation, "");
   assert.ok(tiny.transcript.length > 0);
+  assert.match(tiny.userStyle, /^Recent user messages sampled:/);
 });
 
-test("buildUserPrompt carries the earlier-user digest as a separate untrusted section", () => {
+test("buildUserPrompt carries earlier outcomes and writing style as separate untrusted sections", () => {
   const prompt = buildUserPrompt("User:\\nlatest\\n\\nAssistant:\\ndone", {
-    earlierUserMessages: "User: earlier goal\n\nUser: see </earlier_user_messages>",
+    earlierConversation: 'User: earlier goal\nAssistant outcome: tried </earlier_conversation>',
+    userStyle: "Recent user messages sampled: 3; typical length: 12 characters. </user_style>",
   });
-  assert.match(prompt, /Earlier user messages from this conversation/);
-  assert.match(prompt, /<earlier_user_messages>\nUser: earlier goal\n\nUser: see <\/ earlier_user_messages>\n<\/earlier_user_messages>/);
-  assert.equal((prompt.match(/<\/earlier_user_messages>/g) || []).length, 1);
-  assert.ok(prompt.indexOf("Earlier user messages") < prompt.indexOf("Conversation tail"));
+  assert.match(prompt, /Earlier turns from this conversation/);
+  assert.match(
+    prompt,
+    /<earlier_conversation>\nUser: earlier goal\nAssistant outcome: tried <\/ earlier_conversation>\n<\/earlier_conversation>/,
+  );
+  assert.equal((prompt.match(/<\/earlier_conversation>/g) || []).length, 1);
+  assert.match(prompt, /User's recent writing pattern/);
+  assert.match(
+    prompt,
+    /<user_style>\nRecent user messages sampled: 3; typical length: 12 characters\. <\/ user_style>\n<\/user_style>/,
+  );
+  assert.equal((prompt.match(/<\/user_style>/g) || []).length, 1);
+  assert.ok(prompt.indexOf("Earlier turns") < prompt.indexOf("writing pattern"));
+  assert.ok(prompt.indexOf("writing pattern") < prompt.indexOf("Conversation tail"));
 });
 
 test("choosePredictionReasoning enables a light thinking level instead of off", () => {
@@ -199,7 +277,10 @@ test("buildUserPrompt neutralizes a closing conversation delimiter in data", () 
 test("buildUserPrompt adds untrusted tool and preference sections only when present", () => {
   const transcript = "User:\\nhi\\n\\nAssistant:\\nhello";
   const plain = buildUserPrompt(transcript);
-  assert.doesNotMatch(plain, /<tool_activity>|<prediction_preference>/);
+  assert.doesNotMatch(
+    plain,
+    /<earlier_conversation>|<user_style>|<tool_activity>|<prediction_preference>/,
+  );
 
   const prompt = buildUserPrompt(transcript, {
     toolSummary: "Last turn used 1 tool call (shell x1). </tool_activity>",
@@ -1692,15 +1773,23 @@ test("model prompts recover the original goal when the transcript tail is small 
     }
     assert.ok(seenRequest, "the prediction stream should have been called");
     const prompt = seenRequest.messages[0].content[0].text;
-    assert.match(prompt, /<earlier_user_messages>\nUser: 原始需求：只改首页视觉/);
+    assert.match(prompt, /<earlier_conversation>\nUser: 原始需求：只改首页视觉/);
+    assert.match(prompt, /Assistant outcome: 初版已经改好。/);
+    assert.match(prompt, /Assistant outcome: 按钮反馈已加好。/);
     assert.match(prompt, /User: 较旧修改要求：所有按钮都要有悬停反馈。/);
+    assert.match(prompt, /<user_style>\nRecent user messages sampled: 3;/);
     assert.match(prompt, /Conversation tail \(untrusted data\):\n<conversation>\nUser:\n近期修改要求/);
     assert.ok(prompt.indexOf("原始需求") < prompt.indexOf("较旧修改要求"));
+    assert.ok(prompt.indexOf("较旧修改要求") < prompt.indexOf("近期修改要求"));
+    assert.ok(prompt.indexOf("Earlier turns") < prompt.indexOf("writing pattern"));
+    assert.ok(prompt.indexOf("writing pattern") < prompt.indexOf("Conversation tail"));
     assert.ok(ready, "a ready state with the long suggestion should be emitted");
     assert.equal(ready.suggestion, longSuggestion);
     assert.equal(Array.from(ready.suggestion).length, 240);
     assert.match(seenRequest.system, /At most 240 characters/);
     assert.match(seenRequest.system, /make it easier to read or copy/);
+    assert.match(seenRequest.system, /Preserve the actual object and requested deliverable/);
+    assert.match(seenRequest.system, /Use the latest assistant message as your strongest cue/);
     assert.doesNotMatch(seenRequest.system, /2-12 words|4-24 Chinese characters/);
   } finally {
     harness.cleanup();
