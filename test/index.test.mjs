@@ -420,6 +420,13 @@ test("manifest exposes the host, client, locales and icon this bundle needs", as
   assert.match(icon, /viewBox="0 0 36 36"/);
 });
 
+test("manifest only admits DSH versions that enforce webRoutes auth", async () => {
+  const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  // DSH 0.2.2 ignores WebRoute.auth. Native `auth: "required"` on all seven
+  // routes is safe only when the installable version range excludes it.
+  assert.equal(manifest.engines?.dsh, "^0.3.0-rc.4");
+});
+
 test("client ghost layer stacks above themed composer input surfaces", async () => {
   const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
   // Claude Style gives its input surface position:relative; z-index:2 and an

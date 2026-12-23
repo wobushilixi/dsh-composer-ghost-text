@@ -26,6 +26,8 @@
 
 ![跨会话历史补全：新建会话中输入「请只用一句」，淡显同工作区上一会话里的「话解释：什么是栈？」](docs/cross-session-history.png)
 
+> **0.11.1 更新（路由准入）**：`package.json` 新增 `engines.dsh: "^0.3.0-rc.4"`，只允许在支持 `webServer` 原生路由鉴权的 DSH 版本上安装；7 个 HTTP 路由继续全部显式声明 `auth: "required"`。这满足插件市场的 DSH 路由准入要求，清单 PR 中「未接入 DSH 路由准入」的披露备注已移除。没有功能行为变化；测试增至 56 项。
+>
 > **0.11.0 更新**：继续提升预测准确率。**更早的对话轮次**现在成对保留用户请求和助手最后回复的简短产出（至多 8 轮；每轮用户 ≤360 字符、助手产出 ≤240 字符，总预算 ≤2,400 字符且不超过 `contextChars` 的 20%），让长会话里的原始目标、已完成动作和遗留约束都进入提示词；超长消息改为保留开头 60% + 结尾 40%，预算裁剪后也不会让尾部从一条孤立的助手消息开始。新增**用户写作长度提示**：只对最近 6 条用户消息计算条数、中位数、范围与「80 字以上」占比（至少 2 条才生成），不发送其内容。并按 [Codex PR #47911](https://github.com/openai/codex/pull/47911) 的公开结构再次重写 `SYSTEM_PROMPT`：以最新助手消息为首要线索，用用户自己的语气写，先考虑对已有产出做修改/重做，对话支持时优先给完整、具体的下一步，并保留用户早先提出的约束。没有新增设置或路由；测试 53 → 55 项。隔离 E2E 把 `contextMessages` 设为 2，仍能从第 1 轮恢复出 `BLUEFIN-731` 和“不要改动现有支付流程/节点配置”的约束。详见下文「更完整、更准确的长预测（0.10.0 起）」。
 >
 > **0.10.0 更新**：空输入框预测升级为**更完整的长预测**。提示词参考 [OpenAI Codex PR #47911](https://github.com/openai/codex/pull/47911) 中公开的 fallback prompt 结构重写（独立改写，不引入 Codex 代码）：从整段可见对话推断你真正想推进的目标，先判断你是在**要求修改/重做已有产出**还是**提出新问题**；建议可以覆盖多个动作、约束与验收条件，最多 **240 字符**（原先 120 字符），不再强制一句短话，但仍只给一条自然消息。上下文除最近 14 条尾部外，新增**更早用户消息摘要**：取当前尾部之前至多 8 条用户消息、每条 ≤360 字符、总计 ≤2,400 字符且不超过 `contextChars` 的 20%，优先保留最初请求和最近几条较早请求。两行以上建议会自动换行并临时撑高输入区，`Tab`/`→`/`Alt+G` 和“不自动发送”的语义不变。没有新增设置项；测试增至 53 项。详见下文「更完整、更准确的长预测（0.10.0 起）」。
@@ -46,7 +48,7 @@
 >
 > **0.4.0 更新**：可在 **设置 → 输入框预测** 中一键启用/关闭，或指定预测使用的模型与推理强度；默认仍跟随当前会话模型。0.4.0 重点补强稳定性：固定模型不可用时会自动回退当前会话模型，只展示正常结束的预测，模型目录单项失败不再拖垮整页，并改进了输入法、重连和重复请求的处理。
 >
-> 公开仓库：[wobushilixi/dsh-composer-ghost-text](https://github.com/wobushilixi/dsh-composer-ghost-text) · 插件市场收录：[awesome-dsh-plugin#24622](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24622)（已合并） · 0.10.0 → 0.11.0 清单更新：[awesome-dsh-plugin#25865](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/25865)
+> 公开仓库：[wobushilixi/dsh-composer-ghost-text](https://github.com/wobushilixi/dsh-composer-ghost-text) · 插件市场收录：[awesome-dsh-plugin#24622](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24622)（已合并） · 0.11.x 清单更新：[awesome-dsh-plugin#25865](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/25865)
 
 ## 官方功能参考
 
@@ -239,7 +241,7 @@ OpenAI 在 Codex 桌面应用中把这个功能称为 **Composer predictions**�
 dsh plugin add github:wobushilixi/dsh-composer-ghost-text
 ```
 
-> **首次安装 / 启用后请重启一次 DSH。** 已经运行的桌面进程不会热重建新启用的 bundle；按插件管理给出的提示重启后，输入框预测才会生效。本插件在 DSH 0.3.0-rc.4 上验证，重启前的原会话不会丢失。
+> **首次安装 / 启用后请重启一次 DSH。** 已经运行的桌面进程不会热重建新启用的 bundle；按插件管理给出的提示重启后，输入框预测才会生效。本插件在 DSH 0.3.0-rc.4 上验证，`engines.dsh` 要求 `^0.3.0-rc.4`（DSH 0.2.2 会忽略路由的 `auth` 字段，因此不在支持范围）；重启前的原会话不会丢失。
 >
 > **更新插件文件后：** 在插件管理里重新启用一次即可触发组件重组，尝试热加载新的浏览器端代码；若页面仍是旧表现，按 `Ctrl+R` 刷新页面或重启一次 DSH。
 
@@ -262,7 +264,7 @@ dsh plugin add github:wobushilixi/dsh-composer-ghost-text
 - 通过同源、要求在 `webServer.register` 边界完成 DSH 鉴权（`auth: "required"`）的 `GET /composer-predictions/events`（`application/x-ndjson`）向当前页面的订阅者推送两类消息：`state`（`idle` / `pending` / `ready`，以及带序号 `turn` 的建议）和 `history`（当前会话最近 50 条用户消息；开启跨会话后加上同工作区根会话的用户消息，供浏览器本地匹配）。同一工作区的另一会话发送新消息时，会向已订阅的同工作区会话重新广播 `history`；子代理会话不参与。20 秒心跳保活；断线后浏览器端按 1/2/4/8 秒退避重连。宿主最多跟踪 128 个会话，超过时先清理最老的、没有进行中预测和订阅者的空闲会话。
 - 用户按 `Tab` 接受、按 `Esc` 或进入发送阶段时，浏览器端向同源 `POST /composer-predictions/dismiss` 发送 `{ sessionId, turn }`，宿主只清除与该轮次完全匹配的 LLM 建议。因此已处理的建议不会在切换会话、刷新或重连后复活，迟到的请求也不会误清下一轮的新建议；被忽略或已接受的轮次会同时记入 `handledTurns`。添加文件或图片附件、开始输入文字或进行 IME 组合都不再触发 dismiss；删回空草稿（含全选删除残留的换行）会用 `isBlankDraft` 识别并恢复同一轮建议。
 - 设置路由 `GET /composer-predictions/settings` 返回当前配置、可选的 provider/model/推理档、部分目录加载失败的告警与用量统计；`POST /composer-predictions/settings` 校验并写入 `enabled`、`llmEnabled`、`provider`、`model`、`reasoningEffort`、`contextMessages`、`contextChars`、`predictionPreference`、`toolSummaryEnabled`、`historyCrossSession`、`inlineEnabled`、`inlineDelayMs`、`inlineMinChars` 十三个字段，固定模型不支持所选推理档、行内续写延迟/最少字符超范围时返回 400 而不会写入；校验通过后经 `ctx.get("configEditor").edit(...)` 持久化到插件配置，并清空当前建议与目录缓存。关闭 `enabled` 后不会再发起预测或续写调用，也不再下发历史补全数据；只关闭 `llmEnabled` 时仍会下发历史数据，但不启动预测或续写。
-- 用量统计路由：`GET /composer-predictions/stats` 读取快照，`POST /composer-predictions/stats` 把当前进程内的计数清零。统计包含 `calls`、`shown`、`empty`、`failed`、`cancelled`、`accepted`、`dismissed`、输入 / 输出 / 推理 / 缓存 token 和最近一次结果；采纳、忽略由 dismiss 路由带 `outcome` 更新，只统计与当前轮次匹配的 LLM 建议。七个 HTTP 路由（events / dismiss / settings / stats / optimize / continue / regenerate）都在 webServer 注册边界要求 DSH 鉴权；设置页的保存失败会明确显示错误，而不是静默当成成功。
+- 用量统计路由：`GET /composer-predictions/stats` 读取快照，`POST /composer-predictions/stats` 把当前进程内的计数清零。统计包含 `calls`、`shown`、`empty`、`failed`、`cancelled`、`accepted`、`dismissed`、输入 / 输出 / 推理 / 缓存 token 和最近一次结果；采纳、忽略由 dismiss 路由带 `outcome` 更新，只统计与当前轮次匹配的 LLM 建议。七个 HTTP 路由（events / dismiss / settings / stats / optimize / continue / regenerate）都在 webServer 注册边界声明 `auth: "required"` 接入 DSH 原生路由准入；`engines.dsh: "^0.3.0-rc.4"` 排除了会忽略该字段的旧版 DSH。设置页的保存失败会明确显示错误，而不是静默当成成功。
 - **提示词优化路由**（0.8.0）：`POST /composer-predictions/optimize` 接收 `{ text, sessionId? }`；校验请求体 ≤64KB、草稿非空且 ≤12,000 字符，并遵守「启用输入框预测」总开关。可选地从当前会话取最近 6 条、合计 ≤4,000 字符的纯文本作为上下文；复用设置中的预测模型、推理强度与固定路由回退逻辑；`maxTokens=4096`、30 秒超时、只在流正常 `stop` 后返回清洗过的多行 `optimized`。输入与结果不写会话日志、不进入历史候选，也不计入用量统计。
 - **行内续写路由**（0.9.0）：`POST /composer-predictions/continue` 接收 `{ sessionId, draft }`；请求体 ≤32KB、`draft` 非空且 ≤4,000 字符，并同时要求 `enabled && llmEnabled && inlineEnabled`，否则返回 403 `inline-disabled`。它读取同一会话的上下文尾部、预测偏好与预测模型/推理强度，但**不带工具操作摘要**，也不查 catch-up；新的 `continue` 请求会 abort 同一会话上一笔续写（旧请求收到 409 `inline-superseded`），12 秒超时，固定路由准备失败时会回退到当前会话模型一次，只有正常 `stop` 的流才经过 `sanitizeInlineContinuation` 返回 `{ ok: true, continuation }`（≤120 字符）。结果不写会话日志、不进历史候选、不计统计、不影响空输入框状态。
 - **重猜路由**（0.9.0）：`POST /composer-predictions/regenerate` 接收 `{ sessionId }`；要求 `enabled && llmEnabled`、会话已加载、agent 不处于 running。优先重排当前的 ready/pending 轮次；没有状态时用 `findCatchUpTurnWithin` 从该会话日志的末尾找最近的 completed turn，找不到则返回 409 `no-turn`。随后走正常的 `schedulePrediction`（250ms 延迟、pending → ready 状态流、用量统计与 `handledTurns` 记录），响应 `{ ok: true, turn }`；它不会清空草稿，也不会发送消息。
@@ -311,7 +313,7 @@ node --test test/index.test.mjs
 
 依赖的宿主接口来自当前 DeepSeek Harness（0.3.0-rc.4 profile）已公开的 `session/event`、`session.readEvents`、`session.deriveMessages`、`agent/status`、`llm.prepareCall`、`llm.listProviders` / `listModels` / `resolveModelInfo`、`webServer.register`、`configEditor`、`slots`、`locale` 与 `InputActions.setDraft`；没有修改 DSH 本体的任何文件。若未来 DSH 调整这些内部接口，可能需要同步适配。
 
-当前 `test/index.test.mjs` 有 **55 项测试**，覆盖上下文裁剪、历史消息提取、清洗、清单、层叠、历史补全定位与附件可见性回归、输入后删空恢复的静态回归、鉴权要求、dismiss 路由竞争、旧会话 catch-up 扫描、会话加载重试与超时回退、模型目录失败隔离、设置读写与校验、固定路由回退、截断流拒收、模型预测开关/可调上下文、用量统计（含 usage 与非法值）、无人观看取消，0.7.0 的预测偏好/工具操作摘要、跨会话历史合并与去重、同工作区刷新，0.8.0 的提示词优化 helpers、请求校验/总开关、截断与空结果拒收、固定路由回退和客户端静态回归，0.9.0 的行内续写路由（总开关、长度/字符范围、截断与空结果、固定路由回退、旧请求被新请求取消）、重猜路由（当前轮/日志回退/拒绝 busy 与无轮次）、客户端静态回归，0.10.0 的长预测、240 字符上限、多行布局撑高与恢复，以及 0.11.0 的成对更早轮次摘要（助手产出、8 轮/360/240/2,400 预算、原始请求优先、孤立/未完成轮次跳过）、长消息头尾保留、写作长度提示和提示词含更早摘要/风格提示的断言等路径。`node --test test/index.test.mjs` 与两个 `node --check` 已通过；需要说明的是，浏览器端目前以真实页面脚本验收为主，没有 DOM 自动化测试框架。
+当前 `test/index.test.mjs` 有 **56 项测试**，覆盖上下文裁剪、历史消息提取、清洗、清单、层叠、历史补全定位与附件可见性回归、输入后删空恢复的静态回归、鉴权要求、DSH 路由准入所需 `engines.dsh` 版本范围、dismiss 路由竞争、旧会话 catch-up 扫描、会话加载重试与超时回退、模型目录失败隔离、设置读写与校验、固定路由回退、截断流拒收、模型预测开关/可调上下文、用量统计（含 usage 与非法值）、无人观看取消，0.7.0 的预测偏好/工具操作摘要、跨会话历史合并与去重、同工作区刷新，0.8.0 的提示词优化 helpers、请求校验/总开关、截断与空结果拒收、固定路由回退和客户端静态回归，0.9.0 的行内续写路由（总开关、长度/字符范围、截断与空结果、固定路由回退、旧请求被新请求取消）、重猜路由（当前轮/日志回退/拒绝 busy 与无轮次）、客户端静态回归，0.10.0 的长预测、240 字符上限、多行布局撑高与恢复，以及 0.11.0 的成对更早轮次摘要（助手产出、8 轮/360/240/2,400 预算、原始请求优先、孤立/未完成轮次跳过）、长消息头尾保留、写作长度提示和提示词含更早摘要/风格提示的断言等路径。`node --test test/index.test.mjs` 与两个 `node --check` 已通过；需要说明的是，浏览器端目前以真实页面脚本验收为主，没有 DOM 自动化测试框架。
 
 实际安装与端到端验收结果（含旧会话冷切换 catch-up、历史前缀补全与 `→` 逐词接受、修复的会话切换问题、Claude Style 输入层遮挡问题与已知边界）见 [`docs/VERIFICATION.md`](docs/VERIFICATION.md)。
 0.2.0 的准确度小样本实测见 [`docs/ACCURACY.md`](docs/ACCURACY.md)。
