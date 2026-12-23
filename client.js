@@ -256,6 +256,8 @@ window.__ModuleLoader__.load({
 .dsh-cp-host{position:absolute;z-index:30;display:flex;align-items:flex-start;box-sizing:border-box;pointer-events:none;-webkit-user-select:none;user-select:none;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary));font-size:inherit;line-height:inherit}
 .dsh-cp-ghost{display:flex;align-items:center;gap:8px;width:100%;height:100%;min-width:0;overflow:hidden;white-space:nowrap}
 .dsh-cp-text{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary))}
+.dsh-cp-host[data-ghost-kind="llm"] .dsh-cp-ghost{align-items:flex-end;height:auto;min-height:24px;overflow:visible;white-space:normal}
+.dsh-cp-host[data-ghost-kind="llm"] .dsh-cp-text{flex:1 1 0%;overflow:visible;text-overflow:clip;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 .dsh-cp-hint{flex:none;display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding-left:4px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1;letter-spacing:.01em;opacity:.9}
 .dsh-cp-hint kbd{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:22px;height:18px;padding:0 5px;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font:inherit;font-size:10px;font-weight:500;line-height:1}
 .dsh-cp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -793,6 +795,7 @@ window.__ModuleLoader__.load({
       const [inlineState, setInlineState] = useState({ sid: null, draft: "", text: "" });
       const [inlineDismissedDraft, setInlineDismissedDraft] = useState(null);
       const [geometry, setGeometry] = useState(null);
+      const expandedScrollRef = useRef(null);
       const [styleReady, setStyleReady] = useState(false);
       const sessionIdRef = useRef(sessionId);
       sessionIdRef.current = sessionId;
@@ -1156,6 +1159,38 @@ window.__ModuleLoader__.load({
         composing,
       ]);
 
+      // A long model prediction may wrap over several lines. The ghost layer
+      // is absolutely positioned above the composer, so its height alone does
+      // not grow the surrounding card. Reserve exactly the extra height the
+      // wrapped text needs on the real input scroller, then restore the
+      // scroller's own sizing as soon as the prediction changes or goes away.
+      useLayoutEffect(() => {
+        const previous = expandedScrollRef.current;
+        if (previous) {
+          previous.element.style.minHeight = previous.previous;
+          expandedScrollRef.current = null;
+        }
+        if (!shown || ghostKind !== "llm") return undefined;
+        const host = rootRef.current;
+        const card = host && host.closest("[data-composer-card]");
+        const scroll = card && card.querySelector("[data-input-scroll]");
+        if (!host || !scroll) return undefined;
+        const scrollRect = scroll.getBoundingClientRect();
+        const hostRect = host.getBoundingClientRect();
+        if (scrollRect.height <= 0 || hostRect.height <= 0) return undefined;
+        const needed = Math.ceil(hostRect.bottom - scrollRect.top + 8);
+        if (needed <= scrollRect.height + 0.5) return undefined;
+        expandedScrollRef.current = { element: scroll, previous: scroll.style.minHeight };
+        scroll.style.minHeight = `${needed}px`;
+        return () => {
+          const expanded = expandedScrollRef.current;
+          if (expanded && expanded.element === scroll) {
+            expanded.element.style.minHeight = expanded.previous;
+            expandedScrollRef.current = null;
+          }
+        };
+      }, [shown, ghostKind, geometry, ghostText]);
+
       // Tab is the only key that accepts. The capture-phase listener must run
       // before composer/editor shortcuts, and only when this overlay is both
       // ready and focused; otherwise Tab is left completely untouched.
@@ -1398,7 +1433,7 @@ window.__ModuleLoader__.load({
             left: `${geometry.left}px`,
             top: `${geometry.top}px`,
             width: `${geometry.width}px`,
-            height: `${geometry.height}px`,
+            ...(ghostKind === "llm" ? {} : { height: `${geometry.height}px` }),
           }
         : { display: "none" };
 
