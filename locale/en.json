@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Composer predictions",
-    "description": "Whispers a likely next prompt after a reply — from a short reply to a detailed, multi-action instruction of up to 240 characters that wraps in and temporarily expands the composer. Earlier turns are summarized as user requests plus short assistant outcomes, and a length-only writing-style hint helps match your voice. It also locally completes messages from your history as you retype them, optionally continues a paused draft inline, and offers an explicit prompt optimizer that rewrites a messy draft into a clear prompt for you to compare before adopting. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent."
+    "description": "Whispers a likely next prompt after a reply — from a short reply to a detailed, multi-action instruction of up to 240 characters that wraps in and temporarily expands the composer. Earlier turns are summarized as user requests plus short assistant outcomes; when the deterministic digest cannot fit them, an extra model call semantically condenses them (on by default, with automatic fallback), and a length-only writing-style hint helps match your voice. It also locally completes messages from your history as you retype them, optionally continues a paused draft inline, and offers an explicit prompt optimizer that rewrites a messy draft into a clear prompt for you to compare before adopting. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent."
   }
 }

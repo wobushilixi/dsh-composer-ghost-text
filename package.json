@@ -1,7 +1,7 @@
 {
   "name": "dsh-composer-ghost-text",
-  "version": "0.11.1",
-  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt after a reply finishes as dim ghost text in the empty composer — from a short reply to a detailed, multi-action instruction of up to 240 characters, grounded in the recent conversation, an earlier-turn digest pairing user requests with assistant outcomes, and a length-only writing-style hint. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent. Also includes local history-prefix completion, optional inline continuation, a compare-and-adopt prompt optimizer, Alt+G regenerate, a prediction preference, a bounded tool-activity summary, tunable context, a model-call toggle and local-only usage statistics.",
+  "version": "0.12.0",
+  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt after a reply finishes as dim ghost text in the empty composer — from a short reply to a detailed, multi-action instruction of up to 240 characters, grounded in the recent conversation, an earlier-turn digest pairing user requests with assistant outcomes, and a length-only writing-style hint. When earlier turns exceed the deterministic digest limits, an optional extra model call semantically condenses them into a briefing before predicting (0.12.0, on by default); a reproducible 63-run benchmark is included. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent. Also includes local history-prefix completion, optional inline continuation, a compare-and-adopt prompt optimizer, Alt+G regenerate, a prediction preference, a bounded tool-activity summary, tunable context, a model-call toggle and local-only usage statistics.",
   "type": "module",
   "engines": {
     "dsh": "^0.3.0-rc.4"
@@ -31,6 +31,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
+    "bench",
     "icon.svg",
     "README.md",
     "THIRD_PARTY_NOTICES.md",
@@ -62,7 +63,9 @@
     "prompt-optimization",
     "inline-completion",
     "long-prediction",
-    "multi-line"
+    "multi-line",
+    "semantic-compression",
+    "benchmark"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs"

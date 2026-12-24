@@ -72,6 +72,11 @@ window.__ModuleLoader__.load({
         "上下文字符数（1000–30000）": "上下文字符数（1000–30000）",
         "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。":
           "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。",
+        "语义压缩早期对话（推荐）": "语义压缩早期对话（推荐）",
+        "更早的对话被截断时，额外调用一次模型把它压成要点，避免丢失原始目标与约束":
+          "更早的对话被截断时，额外调用一次模型把它压成要点，避免丢失原始目标与约束",
+        "仅当旧对话超出摘要上限时触发一次额外调用，失败会自动回退到确定性摘要；语义调用及其 token 单独统计，不计入预测次数。":
+          "仅当旧对话超出摘要上限时触发一次额外调用，失败会自动回退到确定性摘要；语义调用及其 token 单独统计，不计入预测次数。",
         "预测偏好（可选）": "预测偏好（可选）",
         "例如：回答尽量简洁；优先给出结论；代码示例用 Python。":
           "例如：回答尽量简洁；优先给出结论；代码示例用 Python。",
@@ -105,6 +110,8 @@ window.__ModuleLoader__.load({
         "Token：输入 {input} · 输出 {output} · 推理 {reasoning}":
           "Token：输入 {input} · 输出 {output} · 推理 {reasoning}",
         "缓存：读取 {read} · 写入 {write}": "缓存：读取 {read} · 写入 {write}",
+        "语义压缩：调用 {calls} 次 · 成功 {compressed} 次 · 回退 {failed} 次 · Token：输入 {input} · 输出 {output}":
+          "语义压缩：调用 {calls} 次 · 成功 {compressed} 次 · 回退 {failed} 次 · Token：输入 {input} · 输出 {output}",
         "最近一次预测：{outcome} · {ms} ms": "最近一次预测：{outcome} · {ms} ms",
         "刷新统计": "刷新统计",
         "重置统计": "重置统计",
@@ -171,6 +178,11 @@ window.__ModuleLoader__.load({
         "上下文字符数（1000–30000）": "Context characters (1000–30000)",
         "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。":
           "These control how much context each prediction may send: lower saves tokens, higher fits long conversations.",
+        "语义压缩早期对话（推荐）": "Semantically condense earlier conversation (recommended)",
+        "更早的对话被截断时，额外调用一次模型把它压成要点，避免丢失原始目标与约束":
+          "When earlier turns are truncated, one extra model call condenses them into key points so the original goal and constraints are not lost",
+        "仅当旧对话超出摘要上限时触发一次额外调用，失败会自动回退到确定性摘要；语义调用及其 token 单独统计，不计入预测次数。":
+          "Runs one extra call only when older turns exceed the excerpt limits; failures fall back to the deterministic excerpt. Semantic calls and tokens are tracked separately from prediction calls.",
         "预测偏好（可选）": "Prediction preference (optional)",
         "例如：回答尽量简洁；优先给出结论；代码示例用 Python。":
           "For example: keep answers concise; lead with the conclusion; use Python for code samples.",
@@ -204,6 +216,8 @@ window.__ModuleLoader__.load({
         "Token：输入 {input} · 输出 {output} · 推理 {reasoning}":
           "Tokens: input {input} · output {output} · reasoning {reasoning}",
         "缓存：读取 {read} · 写入 {write}": "Cache: read {read} · write {write}",
+        "语义压缩：调用 {calls} 次 · 成功 {compressed} 次 · 回退 {failed} 次 · Token：输入 {input} · 输出 {output}":
+          "Semantic compression: calls {calls} · succeeded {compressed} · fell back {failed} · tokens: input {input} · output {output}",
         "最近一次预测：{outcome} · {ms} ms": "Last prediction: {outcome} · {ms} ms",
         "刷新统计": "Refresh stats",
         "重置统计": "Reset stats",
@@ -1537,6 +1551,7 @@ window.__ModuleLoader__.load({
         reasoningEffort: "auto",
         contextMessages: 14,
         contextChars: 12_000,
+        semanticCompression: true,
         predictionPreference: "",
         toolSummaryEnabled: true,
         historyCrossSession: false,
@@ -1575,6 +1590,7 @@ window.__ModuleLoader__.load({
                 typeof next.reasoningEffort === "string" ? next.reasoningEffort : "auto",
               contextMessages: Number.isFinite(next.contextMessages) ? next.contextMessages : 14,
               contextChars: Number.isFinite(next.contextChars) ? next.contextChars : 12_000,
+              semanticCompression: next.semanticCompression !== false,
               predictionPreference:
                 typeof next.predictionPreference === "string" ? next.predictionPreference : "",
               toolSummaryEnabled: next.toolSummaryEnabled !== false,
@@ -1795,6 +1811,7 @@ window.__ModuleLoader__.load({
               contextChars: Number.isFinite(data.settings.contextChars)
                 ? data.settings.contextChars
                 : 12_000,
+              semanticCompression: data.settings.semanticCompression !== false,
               predictionPreference:
                 typeof data.settings.predictionPreference === "string"
                   ? data.settings.predictionPreference
@@ -2020,6 +2037,34 @@ window.__ModuleLoader__.load({
         h(
           "div",
           { className: "dsh-cp-field" },
+          h("div", { className: "dsh-cp-field-label" }, t("语义压缩早期对话（推荐）")),
+          h(
+            "label",
+            { className: "dsh-cp-check" },
+            h("input", {
+              id: "dsh-cp-semantic-compression",
+              type: "checkbox",
+              checked: settings.semanticCompression,
+              onChange: changeOption("semanticCompression"),
+              disabled: saving || !settings.enabled || !settings.llmEnabled,
+            }),
+            h(
+              "span",
+              null,
+              t("更早的对话被截断时，额外调用一次模型把它压成要点，避免丢失原始目标与约束"),
+            ),
+          ),
+          h(
+            "div",
+            { className: "dsh-cp-hintline" },
+            t(
+              "仅当旧对话超出摘要上限时触发一次额外调用，失败会自动回退到确定性摘要；语义调用及其 token 单独统计，不计入预测次数。",
+            ),
+          ),
+        ),
+        h(
+          "div",
+          { className: "dsh-cp-field" },
           h(
             "label",
             { className: "dsh-cp-field-label", htmlFor: "dsh-cp-preference" },
@@ -2216,6 +2261,24 @@ window.__ModuleLoader__.load({
                   write: statisticalNumber(stats.cacheWriteTokens),
                 }),
               ),
+              stats.semanticCalls > 0
+                ? h(
+                    "span",
+                    { className: "dsh-cp-stats-line" },
+                    fillTemplate(
+                      t(
+                        "语义压缩：调用 {calls} 次 · 成功 {compressed} 次 · 回退 {failed} 次 · Token：输入 {input} · 输出 {output}",
+                      ),
+                      {
+                        calls: statisticalNumber(stats.semanticCalls),
+                        compressed: statisticalNumber(stats.semanticCompressed),
+                        failed: statisticalNumber(stats.semanticFailed),
+                        input: statisticalNumber(stats.semanticInputTokens),
+                        output: statisticalNumber(stats.semanticOutputTokens),
+                      },
+                    ),
+                  )
+                : null,
               stats.last
                 ? h(
                     "span",

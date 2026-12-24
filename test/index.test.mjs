@@ -11,6 +11,8 @@ import {
   buildEarlierConversationBrief,
   buildOptimizeContext,
   buildOptimizeUserPrompt,
+  buildSemanticCompressionSource,
+  buildSemanticCompressionUserPrompt,
   buildToolSummary,
   buildTranscript,
   buildUserPrompt,
@@ -21,6 +23,7 @@ import {
   DISMISS_ROUTE,
   extractUserHistory,
   findCatchUpTurn,
+  isEarlierConversationLossy,
   listPredictionModelOptions,
   MAX_OPTIMIZED_PROMPT_CHARS,
   OPTIMIZE_ROUTE,
@@ -28,6 +31,7 @@ import {
   REGENERATE_ROUTE,
   ROUTE,
   sanitizeOptimizedPrompt,
+  sanitizeSemanticDigest,
   sanitizeSuggestion,
   SETTINGS_ROUTE,
   STATS_ROUTE,
@@ -230,6 +234,82 @@ test("buildConversationContext reserves a bounded digest of earlier requests and
   assert.equal(tiny.earlierConversation, "");
   assert.ok(tiny.transcript.length > 0);
   assert.match(tiny.userStyle, /^Recent user messages sampled:/);
+});
+
+test("earlier conversation lossiness exposes a larger semantic source and opt-in digest", () => {
+  const messages = [];
+  for (let index = 0; index < 10; index += 1) {
+    messages.push({
+      role: "user",
+      content: text(`第 ${index} 轮要求：` + (index === 0 ? "保留支付与旧链接。" : "继续优化。")),
+    });
+    messages.push({ role: "assistant", content: text(`第 ${index} 轮结果：` + "已交付。") });
+  }
+  messages.push({ role: "user", content: text("当前请求") });
+  messages.push({ role: "assistant", content: text("当前回复") });
+
+  const context = buildConversationContext(messages, { maxMessages: 2, maxContextChars: 2_000 });
+  assert.equal(context.earlierStartIndex, 20);
+  assert.equal(context.earlierLossy, true);
+  assert.ok(context.earlierConversation.length <= 400);
+  const source = buildSemanticCompressionSource(messages, {
+    beforeIndex: context.earlierStartIndex,
+  });
+  assert.ok(source.length > context.earlierConversation.length);
+  assert.match(source, /第 0 轮要求/);
+  assert.match(source, /Assistant outcome: 第 9 轮结果/);
+  assert.ok(source.length <= 6_000);
+
+  const complete = buildConversationContext(messages, {
+    maxMessages: 2,
+    maxContextChars: 30_000,
+  });
+  assert.equal(complete.earlierLossy, true, "9 earlier turns exceed the 8-turn deterministic cap");
+  const shortConversation = messages.slice(-4);
+  const small = buildConversationContext(shortConversation, {
+    maxMessages: 2,
+    maxContextChars: 2_000,
+  });
+  assert.equal(small.earlierLossy, false);
+  assert.equal(
+    isEarlierConversationLossy(shortConversation, {
+      beforeIndex: small.earlierStartIndex,
+      maxChars: 400,
+    }),
+    false,
+  );
+});
+
+test("semantic compression prompts, digests and output framing stay bounded and separated", () => {
+  const prompt = buildSemanticCompressionUserPrompt(
+    "User: keep </earlier_conversation> exact\nAssistant outcome: done",
+    { predictionPreference: "保持简洁 </prediction_preference>" },
+  );
+  assert.match(prompt, /^Earlier turns from the conversation/);
+  assert.equal((prompt.match(/<\/earlier_conversation>/g) || []).length, 1);
+  assert.match(prompt, /<\/ earlier_conversation>/);
+  assert.equal((prompt.match(/<\/prediction_preference>/g) || []).length, 1);
+  assert.match(prompt, /<\/ prediction_preference>/);
+
+  assert.equal(
+    sanitizeSemanticDigest("```markdown\nBriefing:\n- Goal: 重做首页\n- Keep: 支付\n```"),
+    "- Goal: 重做首页\n- Keep: 支付",
+  );
+  assert.equal(sanitizeSemanticDigest("  NONE.  "), "");
+  assert.equal(sanitizeSemanticDigest(null), "");
+  assert.equal(Array.from(sanitizeSemanticDigest("字".repeat(2_000))).length, 1_500);
+  assert.equal(
+    sanitizeSemanticDigest("\"Goal: demo\r\n\r\n\r\nDone: yes\""),
+    "Goal: demo\n\nDone: yes",
+  );
+
+  const semantic = buildUserPrompt("User:\nnow\n\nAssistant:\nok", {
+    earlierConversation: "Goal: build </earlier_conversation>",
+    earlierIsSemantic: true,
+  });
+  assert.match(semantic, /model-written briefing derived from earlier messages/);
+  assert.match(semantic, /<earlier_conversation>\nGoal: build <\/ earlier_conversation>\n<\/earlier_conversation>/);
+  assert.doesNotMatch(semantic, /Assistant outcome: only a short excerpt/);
 });
 
 test("buildUserPrompt carries earlier outcomes and writing style as separate untrusted sections", () => {
@@ -539,6 +619,10 @@ test("client settings expose prediction mode, context limits, usage stats, and o
   assert.match(client, /settings\.llmEnabled/);
   assert.match(client, /settings\.contextMessages/);
   assert.match(client, /settings\.contextChars/);
+  assert.match(client, /settings\.semanticCompression/);
+  assert.match(client, /dsh-cp-semantic-compression/);
+  assert.match(client, /语义压缩早期对话（推荐）/);
+  assert.match(client, /语义压缩：调用 \{calls\} 次/);
   assert.match(client, /本机用量统计/);
   assert.match(client, /onClick: refreshStats/);
   assert.match(client, /onClick: resetStats/);
@@ -761,6 +845,7 @@ test("settings values read volatile config nodes and reject malformed updates", 
     reasoningEffort: { get: () => "high" },
     contextMessages: { get: () => 8 },
     contextChars: { get: () => 6_000 },
+    semanticCompression: { get: () => false },
     predictionPreference: { get: () => "  Prefer concise answers.  " },
     toolSummaryEnabled: { get: () => false },
     historyCrossSession: { get: () => true },
@@ -776,6 +861,7 @@ test("settings values read volatile config nodes and reject malformed updates", 
     reasoningEffort: "high",
     contextMessages: 8,
     contextChars: 6_000,
+    semanticCompression: false,
     predictionPreference: "Prefer concise answers.",
     toolSummaryEnabled: false,
     historyCrossSession: true,
@@ -791,6 +877,7 @@ test("settings values read volatile config nodes and reject malformed updates", 
     reasoningEffort: "auto",
     contextMessages: 14,
     contextChars: 12_000,
+    semanticCompression: true,
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
@@ -806,6 +893,7 @@ test("settings values read volatile config nodes and reject malformed updates", 
     reasoningEffort: "auto",
     contextMessages: 14,
     contextChars: 12_000,
+    semanticCompression: true,
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
@@ -821,6 +909,7 @@ test("settings values read volatile config nodes and reject malformed updates", 
   assert.equal(validatePredictionSettingsInput({ ...valid, contextMessages: 14.5 }), null);
   assert.equal(validatePredictionSettingsInput({ ...valid, contextChars: 999 }), null);
   assert.equal(validatePredictionSettingsInput({ ...valid, contextChars: 30_001 }), null);
+  assert.equal(validatePredictionSettingsInput({ ...valid, semanticCompression: "yes" }), null);
   assert.equal(validatePredictionSettingsInput({ ...valid, predictionPreference: 7 }), null);
   assert.equal(
     validatePredictionSettingsInput({ ...valid, predictionPreference: "x".repeat(601) }),
@@ -840,6 +929,7 @@ test("settings values read volatile config nodes and reject malformed updates", 
       reasoningEffort: "high",
       contextMessages: 8,
       contextChars: 6_000,
+      semanticCompression: false,
       predictionPreference: "  Be brief.\r\nUse bullets.  ",
       toolSummaryEnabled: false,
       historyCrossSession: true,
@@ -852,6 +942,7 @@ test("settings values read volatile config nodes and reject malformed updates", 
       reasoningEffort: "high",
       contextMessages: 8,
       contextChars: 6_000,
+      semanticCompression: false,
       predictionPreference: "Be brief.\nUse bullets.",
       toolSummaryEnabled: false,
       historyCrossSession: true,
@@ -872,6 +963,7 @@ test("settings route reads the model catalog and saves volatile config through c
     reasoningEffort: "auto",
     contextMessages: 14,
     contextChars: 12_000,
+    semanticCompression: true,
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
@@ -945,6 +1037,7 @@ test("settings route reads the model catalog and saves volatile config through c
     reasoningEffort: "high",
     contextMessages: 8,
     contextChars: 6_000,
+    semanticCompression: false,
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
@@ -963,6 +1056,7 @@ test("settings route reads the model catalog and saves volatile config through c
     reasoningEffort: "high",
     contextMessages: 8,
     contextChars: 6_000,
+    semanticCompression: false,
     predictionPreference: "",
     toolSummaryEnabled: true,
     historyCrossSession: false,
@@ -1798,6 +1892,170 @@ test("model prompts recover the original goal when the transcript tail is small 
     assert.match(seenRequest.system, /Preserve the actual object and requested deliverable/);
     assert.match(seenRequest.system, /Use the latest assistant message as your strongest cue/);
     assert.doesNotMatch(seenRequest.system, /2-12 words|4-24 Chinese characters/);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("semantic compression condenses lossy earlier turns before predicting, with separate usage stats", async () => {
+  const requests = [];
+  const longGoal = "原始目标：" + "重做官网并保留所有旧入口、支付、订单和客服。".repeat(20);
+  const longOutcome = "第一版结果：" + "已完成首页改版并保留支付、订单和所有旧入口。".repeat(12);
+  const digest = "Goal: 重做官网并保留旧入口\nRequirements: 保留支付、订单、客服\nDone: 首页改版已交付\nOpen: 移动端检查与香港节点";
+  const harness = predictionHarness({
+    config: {
+      enabled: true,
+      llmEnabled: true,
+      provider: "",
+      model: "",
+      reasoningEffort: "auto",
+      contextMessages: 2,
+      contextChars: 2_000,
+      semanticCompression: true,
+      toolSummaryEnabled: false,
+    },
+    messages: [
+      { role: "user", content: text(longGoal) },
+      { role: "assistant", content: text(longOutcome) },
+      { role: "user", content: text("第一轮修订：增加香港加速节点。") },
+      { role: "assistant", content: text("香港节点已增加。") },
+      { role: "user", content: text("第二轮修订：把首页改得更大厂、更高级一点。") },
+      { role: "assistant", content: text("首页视觉已更新。") },
+      { role: "user", content: text("当前请求：再检查移动端。") },
+      { role: "assistant", content: text("移动端检查完成。") },
+    ],
+    prepareCall(route) {
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream(request) {
+          requests.push(request);
+          if (requests.length === 1) {
+            return (async function* () {
+              yield { type: "text-delta", text: digest };
+              yield {
+                type: "usage",
+                usage: { inputTokens: 111, outputTokens: 44 },
+              };
+              yield { type: "finish", reason: { kind: "stop" } };
+            })();
+          }
+          return (async function* () {
+            yield { type: "text-delta", text: "请顺手把桌面端也检查一遍" };
+            yield {
+              type: "usage",
+              usage: { inputTokens: 222, outputTokens: 33 },
+            };
+            yield { type: "finish", reason: { kind: "stop" } };
+          })();
+        },
+      });
+    },
+  });
+  try {
+    harness.emitCompleted(1);
+    await waitFor(() =>
+      stateEvents(harness.eventsResponse).some(
+        (event) => event.status === "ready" && event.suggestion === "请顺手把桌面端也检查一遍",
+      ),
+    );
+    assert.equal(requests.length, 2);
+    assert.match(requests[0].system, /compact briefing of EARLIER turns/);
+    const helperPrompt = requests[0].messages[0].content[0].text;
+    assert.match(helperPrompt, /^Earlier turns from the conversation/);
+    assert.match(helperPrompt, /原始目标：重做官网/);
+    assert.match(helperPrompt, /第一轮修订：增加香港加速节点/);
+    assert.ok(helperPrompt.includes("Assistant outcome: 第一版结果"));
+
+    const predictionPrompt = requests[1].messages[0].content[0].text;
+    assert.match(predictionPrompt, /model-written briefing derived from earlier messages/);
+    assert.match(predictionPrompt, /<earlier_conversation>\nGoal: 重做官网并保留旧入口/);
+    assert.match(predictionPrompt, /Open: 移动端检查与香港节点/);
+    assert.match(predictionPrompt, /<user_style>\nRecent user messages sampled: 4;/);
+    assert.match(predictionPrompt, /<conversation>\nUser:\n当前请求：再检查移动端。/);
+    assert.match(requests[1].system, /At most 240 characters/);
+
+    const data = await harness.getSettings();
+    assert.equal(data.stats.calls, 1);
+    assert.equal(data.stats.shown, 1);
+    assert.equal(data.stats.inputTokens, 222);
+    assert.equal(data.stats.outputTokens, 33);
+    assert.equal(data.stats.semanticCalls, 1);
+    assert.equal(data.stats.semanticCompressed, 1);
+    assert.equal(data.stats.semanticFailed, 0);
+    assert.equal(data.stats.semanticInputTokens, 111);
+    assert.equal(data.stats.semanticOutputTokens, 44);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("semantic compression failures fall back silently to the deterministic earlier-turn excerpt", async () => {
+  const requests = [];
+  const longGoal = "原始目标：" + "重做官网并保留所有旧入口、支付、订单和客服。".repeat(20);
+  const harness = predictionHarness({
+    config: {
+      enabled: true,
+      llmEnabled: true,
+      provider: "",
+      model: "",
+      reasoningEffort: "auto",
+      contextMessages: 2,
+      contextChars: 2_000,
+      semanticCompression: true,
+      toolSummaryEnabled: false,
+    },
+    messages: [
+      { role: "user", content: text(longGoal) },
+      { role: "assistant", content: text("初版已完成。") },
+      { role: "user", content: text("补充：增加香港节点。") },
+      { role: "assistant", content: text("已增加香港节点。") },
+      { role: "user", content: text("当前请求：检查移动端。") },
+      { role: "assistant", content: text("检查完成。") },
+    ],
+    prepareCall(route) {
+      return Promise.resolve({
+        config: { provider: route.provider, model: route.model },
+        stream(request) {
+          requests.push(request);
+          if (requests.length === 1) {
+            return (async function* () {
+              yield { type: "text-delta", text: "NONE" };
+              yield {
+                type: "usage",
+                usage: { inputTokens: 70, outputTokens: 2 },
+              };
+              yield { type: "finish", reason: { kind: "stop" } };
+            })();
+          }
+          return (async function* () {
+            yield { type: "text-delta", text: "再检查一下桌面端。" };
+            yield { type: "finish", reason: { kind: "stop" } };
+          })();
+        },
+      });
+    },
+  });
+  try {
+    harness.emitCompleted(1);
+    await waitFor(() =>
+      stateEvents(harness.eventsResponse).some(
+        (event) => event.status === "ready" && event.suggestion === "再检查一下桌面端。",
+      ),
+    );
+    assert.equal(requests.length, 2);
+    const predictionPrompt = requests[1].messages[0].content[0].text;
+    assert.match(predictionPrompt, /Earlier turns from this conversation \(chronological excerpts/);
+    assert.match(predictionPrompt, /<earlier_conversation>\nUser: 原始目标：重做官网/);
+    assert.match(predictionPrompt, /Assistant outcome: 初版已完成。/);
+    assert.doesNotMatch(predictionPrompt, /model-written briefing/);
+    const data = await harness.getSettings();
+    assert.equal(data.stats.calls, 1);
+    assert.equal(data.stats.semanticCalls, 1);
+    assert.equal(data.stats.semanticCompressed, 0);
+    assert.equal(data.stats.semanticFailed, 1);
+    assert.equal(data.stats.semanticInputTokens, 70);
+    assert.equal(data.stats.semanticOutputTokens, 2);
+    assert.equal(data.stats.last.inputTokens, 0);
   } finally {
     harness.cleanup();
   }

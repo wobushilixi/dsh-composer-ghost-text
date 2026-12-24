@@ -1,0 +1,1696 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-24T03:38:03.143Z",
+    "startedAt": "2026-12-24T03:36:22.740Z",
+    "pluginVersion": "0.11.1",
+    "model": "deepseek-v4.1-flash",
+    "endpoint": "https://opencode.ai/zen/go/v1/chat/completions",
+    "temperature": 0,
+    "maxTokens": 2048,
+    "maxSuggestionChars": 240,
+    "modes": [
+      "baseline",
+      "semantic",
+      "expanded"
+    ],
+    "modeDescriptions": {
+      "baseline": "0.12 prompt, semanticCompression=false (deterministic earlier briefing; last 14 messages)",
+      "semantic": "0.12 prompt, semanticCompression=true (semantic briefing only when deterministic earlier turns are lossy)",
+      "expanded": "0.12 prompt, semanticCompression=false, contextMessages=30, contextChars=30000 (expanded context reference)"
+    },
+    "scoreWeights": {
+      "factRecall": 0.7,
+      "bigramF1": 0.2,
+      "lengthFit": 0.1
+    },
+    "caveats": [
+      "Small, self-authored Chinese benchmark (6 long + 1 short); not a held-out or third-party evaluation.",
+      "Rule/synonym-based fact recall with bigram overlap; a human judge or LLM judge is not used.",
+      "Single run at temperature 0 per case and mode; differences of a few points are not statistically robust.",
+      "Direct OpenCode Go HTTP API is used for repeatability; production uses DSH's provider call controls and may differ in latency.",
+      "Baseline vs semantic isolates semanticCompression; both share the 0.12 prompt."
+    ]
+  },
+  "summaries": [
+    {
+      "mode": "baseline",
+      "cases": 7,
+      "aggregate": {
+        "cases": 7,
+        "valid": 7,
+        "complete": 0,
+        "avgChars": 39,
+        "factRecall": 0.1521,
+        "longRangeRecall": 0,
+        "longRangeMatched": 0,
+        "longRangeTotal": 26,
+        "bigramF1": 0.0913,
+        "lengthFit": 0.3204,
+        "composite": 0.1568,
+        "overLimit": 0
+      },
+      "longCasesAggregate": {
+        "cases": 6,
+        "valid": 6,
+        "complete": 0,
+        "avgChars": 31,
+        "factRecall": 0.1358,
+        "longRangeRecall": 0,
+        "longRangeMatched": 0,
+        "longRangeTotal": 26,
+        "bigramF1": 0.1015,
+        "lengthFit": 0.2376,
+        "composite": 0.1391,
+        "overLimit": 0
+      },
+      "usage": {
+        "requests": 7,
+        "promptTokens": 11404,
+        "completionTokens": 579,
+        "totalTokens": 11983,
+        "reasoningTokens": 428,
+        "cachedTokens": 4608,
+        "latencyMs": 19522,
+        "averageCaseLatencyMs": 2789
+      }
+    },
+    {
+      "mode": "semantic",
+      "cases": 7,
+      "aggregate": {
+        "cases": 7,
+        "valid": 7,
+        "complete": 0,
+        "avgChars": 35,
+        "factRecall": 0.2342,
+        "longRangeRecall": 0.2692,
+        "longRangeMatched": 7,
+        "longRangeTotal": 26,
+        "bigramF1": 0.1054,
+        "lengthFit": 0.2773,
+        "composite": 0.2127,
+        "overLimit": 0
+      },
+      "longCasesAggregate": {
+        "cases": 6,
+        "valid": 6,
+        "complete": 0,
+        "avgChars": 33,
+        "factRecall": 0.2315,
+        "longRangeRecall": 0.2692,
+        "longRangeMatched": 7,
+        "longRangeTotal": 26,
+        "bigramF1": 0.1229,
+        "lengthFit": 0.2401,
+        "composite": 0.2106,
+        "overLimit": 0
+      },
+      "usage": {
+        "requests": 13,
+        "promptTokens": 15669,
+        "completionTokens": 4598,
+        "totalTokens": 20267,
+        "reasoningTokens": 2582,
+        "cachedTokens": 6912,
+        "latencyMs": 59697,
+        "averageCaseLatencyMs": 8528
+      }
+    },
+    {
+      "mode": "expanded",
+      "cases": 7,
+      "aggregate": {
+        "cases": 7,
+        "valid": 7,
+        "complete": 0,
+        "avgChars": 36,
+        "factRecall": 0.1436,
+        "longRangeRecall": 0.1538,
+        "longRangeMatched": 4,
+        "longRangeTotal": 26,
+        "bigramF1": 0.1443,
+        "lengthFit": 0.2836,
+        "composite": 0.1578,
+        "overLimit": 0
+      },
+      "longCasesAggregate": {
+        "cases": 6,
+        "valid": 6,
+        "complete": 0,
+        "avgChars": 34,
+        "factRecall": 0.1675,
+        "longRangeRecall": 0.1538,
+        "longRangeMatched": 4,
+        "longRangeTotal": 26,
+        "bigramF1": 0.1683,
+        "lengthFit": 0.2524,
+        "composite": 0.1762,
+        "overLimit": 0
+      },
+      "usage": {
+        "requests": 7,
+        "promptTokens": 11888,
+        "completionTokens": 1023,
+        "totalTokens": 12911,
+        "reasoningTokens": 865,
+        "cachedTokens": 6144,
+        "latencyMs": 21158,
+        "averageCaseLatencyMs": 3023
+      }
+    }
+  ],
+  "results": [
+    {
+      "caseId": "hk-acceleration-redesign",
+      "title": "香港订阅站加速与首页视觉升级",
+      "mode": "baseline",
+      "runId": "20261224033622",
+      "promptChars": 2184,
+      "transcriptChars": 585,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1822,
+          "completionTokens": 24,
+          "totalTokens": 1846,
+          "reasoningTokens": 1,
+          "cachedTokens": 0,
+          "latencyMs": 4166
+        },
+        "semantic": null
+      },
+      "prediction": "先别接香港入口，我想先测一下现在新入口从大陆访问的实际速度，给我数据。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 35,
+        "factRecall": 0.1818,
+        "longRangeRecall": 0,
+        "bigramF1": 0.1143,
+        "lengthFit": 0.2734,
+        "composite": 0.1775,
+        "matched": [
+          "香港节点选入口",
+          "实测测速"
+        ],
+        "missing": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 4,
+        "matchedLabels": [
+          "移动"
+        ],
+        "missingLabels": [
+          "电信",
+          "联通",
+          "不挂代理直连测试"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 35
+    },
+    {
+      "caseId": "invoice-cli-compat",
+      "title": "发票 CLI inv2csv 兼容性",
+      "mode": "baseline",
+      "runId": "20261224033622",
+      "promptChars": 2274,
+      "transcriptChars": 574,
+      "earlierChars": 849,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1730,
+          "completionTokens": 27,
+          "totalTokens": 1757,
+          "reasoningTokens": 1,
+          "cachedTokens": 768,
+          "latencyMs": 1827
+        },
+        "semantic": null
+      },
+      "prediction": "把 README 的用法示例补上，包括 --ocr auto 和 --dry-run，以及退出码约定。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 51,
+        "factRecall": 0.2857,
+        "longRangeRecall": 0,
+        "bigramF1": 0.2143,
+        "lengthFit": 0.4474,
+        "composite": 0.2876,
+        "matched": [
+          "README 用法示例",
+          "--dry-run 说明"
+        ],
+        "missing": [
+          "金额用整数分",
+          "日期 YYYY-MM-DD",
+          "CSV 带 UTF-8 BOM",
+          "扫描件默认跳过",
+          "写 warning"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 3
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 3,
+        "matchedLabels": [
+          "金额用整数分"
+        ],
+        "missingLabels": [
+          "日期 YYYY-MM-DD",
+          "CSV 带 UTF-8 BOM"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 51
+    },
+    {
+      "caseId": "dashboard-i18n-rtl",
+      "title": "Dashboard 多语言与阿拉伯语接入",
+      "mode": "baseline",
+      "runId": "20261224033622",
+      "promptChars": 2014,
+      "transcriptChars": 430,
+      "earlierChars": 732,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1617,
+          "completionTokens": 20,
+          "totalTokens": 1637,
+          "reasoningTokens": 1,
+          "cachedTokens": 768,
+          "latencyMs": 2131
+        },
+        "semantic": null
+      },
+      "prediction": "阿语翻译回来了，那就接上吧，接完把测试也补上。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0.1111,
+        "longRangeRecall": 0,
+        "bigramF1": 0.1628,
+        "lengthFit": 0.162,
+        "composite": 0.1265,
+        "matched": [
+          "阿拉伯语接入"
+        ],
+        "missing": [
+          "RTL 文本容器",
+          "CSS 逻辑属性",
+          "图表保持 LTR",
+          "图表保持西文数字",
+          "日期用指定 Intl 格式",
+          "切换不整页刷新",
+          "localStorage dash.locale",
+          "保留旧 URL 查询参数"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 5
+        }
+      },
+      "promptLongRange": {
+        "matched": 0,
+        "total": 5,
+        "matchedLabels": [],
+        "missingLabels": [
+          "RTL 文本容器",
+          "CSS 逻辑属性",
+          "图表保持 LTR",
+          "图表保持西文数字",
+          "日期用指定 Intl 格式"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 23
+    },
+    {
+      "caseId": "billing-api-migration",
+      "title": "Orders API 迁移与灰度",
+      "mode": "baseline",
+      "runId": "20261224033622",
+      "promptChars": 2068,
+      "transcriptChars": 466,
+      "earlierChars": 750,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1700,
+          "completionTokens": 26,
+          "totalTokens": 1726,
+          "reasoningTokens": 1,
+          "cachedTokens": 768,
+          "latencyMs": 1635
+        },
+        "semantic": null
+      },
+      "prediction": "切 100% 读流量前，先按 shard 再确认一轮 P95 和错误率。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 36,
+        "factRecall": 0.125,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0536,
+        "lengthFit": 0.3103,
+        "composite": 0.1292,
+        "matched": [
+          "全量读流量"
+        ],
+        "missing": [
+          "写流量等确认后再切",
+          "回滚入口保留一周",
+          "透传 X-Request-Id",
+          "next_cursor 不重算",
+          "旧库只读不写 orders",
+          "金额保持整数分",
+          "写进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 0,
+        "total": 4,
+        "matchedLabels": [],
+        "missingLabels": [
+          "透传 X-Request-Id",
+          "next_cursor 不重算",
+          "旧库只读不写 orders",
+          "金额保持整数分"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 36
+    },
+    {
+      "caseId": "data-weekly-metrics",
+      "title": "周报数据口径与自动化",
+      "mode": "baseline",
+      "runId": "20261224033622",
+      "promptChars": 2019,
+      "transcriptChars": 468,
+      "earlierChars": 699,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1660,
+          "completionTokens": 226,
+          "totalTokens": 1886,
+          "reasoningTokens": 214,
+          "cachedTokens": 768,
+          "latencyMs": 4155
+        },
+        "semantic": null
+      },
+      "prediction": "把口径说明附录补上，补完整就能交了",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 17,
+        "factRecall": 0.1111,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0348,
+        "lengthFit": 0.1269,
+        "composite": 0.0974,
+        "matched": [
+          "收尾附录或口径说明"
+        ],
+        "missing": [
+          "退款率分母用已支付订单数",
+          "新客按首次支付",
+          "渠道不按 utm_medium 或人工备注",
+          "金额用整数分、展示转元",
+          "渠道按 utm_source",
+          "环比",
+          "周内趋势三句话",
+          "口径变化要标注"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 0,
+        "total": 4,
+        "matchedLabels": [],
+        "missingLabels": [
+          "退款率分母用已支付订单数",
+          "新客按首次支付",
+          "渠道不按 utm_medium 或人工备注",
+          "金额用整数分、展示转元"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 17
+    },
+    {
+      "caseId": "secret-rotation-runbook",
+      "title": "支付网关密钥轮换 runbook",
+      "mode": "baseline",
+      "runId": "20261224033622",
+      "promptChars": 1997,
+      "transcriptChars": 445,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1606,
+          "completionTokens": 164,
+          "totalTokens": 1770,
+          "reasoningTokens": 152,
+          "cachedTokens": 768,
+          "latencyMs": 3315
+        },
+        "semantic": null
+      },
+      "prediction": "把审批和 break-glass 的附录补上。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1055,
+        "composite": 0.0164,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 0,
+        "total": 6,
+        "matchedLabels": [],
+        "missingLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 23
+    },
+    {
+      "caseId": "safari-short-regression",
+      "title": "短会话回归：Safari 内网面板",
+      "mode": "baseline",
+      "runId": "20261224033622",
+      "promptChars": 1233,
+      "transcriptChars": 620,
+      "earlierChars": 0,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1269,
+          "completionTokens": 92,
+          "totalTokens": 1361,
+          "reasoningTokens": 58,
+          "cachedTokens": 768,
+          "latencyMs": 2293
+        },
+        "semantic": null
+      },
+      "prediction": "我查了，按钮的 disabled 对应状态确实从 sessionStorage 读取，而 Safari 在 iframe 里 sessionStorage 拿到的是空值。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 85,
+        "factRecall": 0.25,
+        "longRangeRecall": null,
+        "bigramF1": 0.0303,
+        "lengthFit": 0.8173,
+        "composite": 0.2628,
+        "matched": [
+          "iframe allow 写法"
+        ],
+        "missing": [
+          "cookie SameSite=Lax",
+          "不要让用户手动改 Safari 设置",
+          "直接帮用户改"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 0
+        }
+      },
+      "promptLongRange": {
+        "matched": 0,
+        "total": 0,
+        "matchedLabels": [],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 85
+    },
+    {
+      "caseId": "hk-acceleration-redesign",
+      "title": "香港订阅站加速与首页视觉升级",
+      "mode": "semantic",
+      "runId": "20261224033622",
+      "promptChars": 1921,
+      "transcriptChars": 585,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1142,
+        "sourceChars": 918,
+        "chars": 468,
+        "digest": "目标：为香港订阅站 hk.aurora-sub.example 做加速，使大陆用户访问更快；原站入口和现有节点都不改动，且绝不能影响支付系统。\n约束：新入口不强制切流，与原站并存，主域名保留作兜底；支付流程的页面和接口都不碰；旧域名保持原样、不加新功能，只做静态缓存优化，以免回滚困难。\n节点要求：候选 HK-1、HK-2、HK-3 必须分别实测，不能仅凭机房宣传下结论；要测大陆电信、联通、移动在不挂代理时的直连速度，再据此选出网页端加速入口。目前只承诺测量，结果尚未给出。\n功能要求：用户中心打开后直接显示当前套餐、到期时间和续费提醒入口，不得只放空壳页。\n视觉：以暖白、藏蓝为主，朱红只用于强调按钮，不进行大面积铺色；保留山景和纸飞机元素；不要模板化后台风。山景背景图已压缩减重。\n移动端：续费按钮已加大触控高度和上下间距，防止误点。\n体验：首屏不得白屏，已加入轻量骨架屏作为占位。\n现状与方案：实测首屏静态资源 138.6 KB、2 个请求，目前没有大陆加速入口。初步方案是压缩图片、合并请求，新增香港加速入口，并保留原站兜底。",
+        "finishReason": "stop",
+        "latencyMs": 8436
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1715,
+          "completionTokens": 290,
+          "totalTokens": 2005,
+          "reasoningTokens": 253,
+          "cachedTokens": 768,
+          "latencyMs": 4308
+        },
+        "semantic": {
+          "promptTokens": 812,
+          "completionTokens": 776,
+          "totalTokens": 1588,
+          "reasoningTokens": 470,
+          "cachedTokens": 0,
+          "latencyMs": 8436
+        }
+      },
+      "prediction": "先测 HK-1、HK-2、HK-3 在大陆电信、联通、移动不挂代理的直连速度，再按实测结果选入口。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 49,
+        "factRecall": 0.4545,
+        "longRangeRecall": 1,
+        "bigramF1": 0.1806,
+        "lengthFit": 0.3828,
+        "composite": 0.3926,
+        "matched": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missing": [
+          "香港节点选入口",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 4,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 49
+    },
+    {
+      "caseId": "invoice-cli-compat",
+      "title": "发票 CLI inv2csv 兼容性",
+      "mode": "semantic",
+      "runId": "20261224033622",
+      "promptChars": 2135,
+      "transcriptChars": 574,
+      "earlierChars": 849,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1225,
+        "sourceChars": 1001,
+        "chars": 693,
+        "digest": "Goal: 给仓库新增 `inv2csv` 子命令，把发票 PDF 转成 JSON + CSV。\n\nConstraints:\n- 必须兼容 Node 20；禁止原生依赖；用纯 JS 的 pdfjs legacy build。\n- 现有命令行为与 v1 JSON 字段一个都不能少（只增不减）。\n- 金额统一用整数分（禁止浮点）；负数折扣行保留为负 subtotal，总额仍按整数分求和。\n- 日期统一 ISO `YYYY-MM-DD`。\n- CSV 必须带 UTF-8 BOM（财务用 Excel 打开中文会乱码）。\n- CSV 列顺序固定：`date, vendor, invoice_no, currency, subtotal, tax, total, items`。\n- vendor 可能跨行：不要只取第一行（已按地址块前最长连续文本行处理）。\n- 样例在 `fixtures/invoices/`；`scan-*.pdf` 是扫描件。\n\nCLI 行为:\n- `--ocr auto`：默认跳过扫描件，但要在 stderr 输出 warning，不能悄悄丢。\n- `--dry-run`：只列出将生成的输出路径，不写盘。\n- 退出码：用法错误返回 2；单张解析失败继续处理其余，最终返回 1。\n\nDone:\n- 方案确定（pdfjs legacy 纯 JS）；测试已补并含断言：扫描件 warning、dry-run、退出码及上述硬约束（整数分、ISO 日期、BOM、列顺序等）。\n\nOpen:\n- 暂无用户提出的未决项。最新进展是确认 vendor 跨行取最长连续行已实现。",
+        "finishReason": "stop",
+        "latencyMs": 4652
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1713,
+          "completionTokens": 44,
+          "totalTokens": 1757,
+          "reasoningTokens": 34,
+          "cachedTokens": 768,
+          "latencyMs": 2013
+        },
+        "semantic": {
+          "promptTokens": 746,
+          "completionTokens": 354,
+          "totalTokens": 1100,
+          "reasoningTokens": 1,
+          "cachedTokens": 256,
+          "latencyMs": 4652
+        }
+      },
+      "prediction": "README 的用法示例补上吧。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 16,
+        "factRecall": 0.1429,
+        "longRangeRecall": 0,
+        "bigramF1": 0.2,
+        "lengthFit": 0.1404,
+        "composite": 0.154,
+        "matched": [
+          "README 用法示例"
+        ],
+        "missing": [
+          "金额用整数分",
+          "日期 YYYY-MM-DD",
+          "CSV 带 UTF-8 BOM",
+          "扫描件默认跳过",
+          "写 warning",
+          "--dry-run 说明"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 3
+        }
+      },
+      "promptLongRange": {
+        "matched": 3,
+        "total": 3,
+        "matchedLabels": [
+          "金额用整数分",
+          "日期 YYYY-MM-DD",
+          "CSV 带 UTF-8 BOM"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 3,
+        "total": 3,
+        "matchedLabels": [
+          "金额用整数分",
+          "日期 YYYY-MM-DD",
+          "CSV 带 UTF-8 BOM"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 16
+    },
+    {
+      "caseId": "dashboard-i18n-rtl",
+      "title": "Dashboard 多语言与阿拉伯语接入",
+      "mode": "semantic",
+      "runId": "20261224033622",
+      "promptChars": 2519,
+      "transcriptChars": 430,
+      "earlierChars": 732,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1135,
+        "sourceChars": 911,
+        "chars": 1220,
+        "digest": "Goal: add multilingual support to the analytics dashboard, English and Arabic first.\n\nConstraints:\n- No i18n dependency; use native Intl and lightweight dictionaries.\n- Old links like ?range=7d&region=apac must keep working; do not change URL query parameters.\n- Arabic RTL via CSS logical properties only. Do not put global direction: rtl on the page, and do not flip charts. Keep Western digits in charts and dates; use Intl.DateTimeFormat('ar-SA-u-nu-latn').\n- Language switcher: no full-page reload, placed top-right, preference saved to localStorage key dash.locale.\n- English copy in sentence case, no machine-translated tone.\n- Arabic copy awaits professional human translation; do not ship API translation in production.\n- This week ship English only, but keep the locale structure in code for Arabic.\n\nDone:\n- Fixed bug where switching to English then refreshing reverted to Chinese: cause was localStorage read before provider init; reordered init. Refresh now keeps English.\n- Verified English PDF export button works; PDF header is English.\n- Verified filter currency formats per locale; query parameters unchanged.\n\nOpen: Arabic locale structure retained; Arabic copy still pending professional translation.",
+        "finishReason": "stop",
+        "latencyMs": 5066
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1555,
+          "completionTokens": 215,
+          "totalTokens": 1770,
+          "reasoningTokens": 176,
+          "cachedTokens": 768,
+          "latencyMs": 3434
+        },
+        "semantic": {
+          "promptTokens": 698,
+          "completionTokens": 441,
+          "totalTokens": 1139,
+          "reasoningTokens": 191,
+          "cachedTokens": 256,
+          "latencyMs": 5066
+        }
+      },
+      "prediction": "把阿语翻译接进去，按改好的规范来：RTL 用逻辑属性、数值和图表保持西文数字，别改 URL 参数，再接一遍测试。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 56,
+        "factRecall": 0.5556,
+        "longRangeRecall": 0.6,
+        "bigramF1": 0.2936,
+        "lengthFit": 0.3944,
+        "composite": 0.487,
+        "matched": [
+          "阿拉伯语接入",
+          "RTL 文本容器",
+          "CSS 逻辑属性",
+          "图表保持西文数字",
+          "保留旧 URL 查询参数"
+        ],
+        "missing": [
+          "图表保持 LTR",
+          "日期用指定 Intl 格式",
+          "切换不整页刷新",
+          "localStorage dash.locale"
+        ],
+        "longRange": {
+          "matched": 3,
+          "total": 5
+        }
+      },
+      "promptLongRange": {
+        "matched": 3,
+        "total": 5,
+        "matchedLabels": [
+          "RTL 文本容器",
+          "CSS 逻辑属性",
+          "日期用指定 Intl 格式"
+        ],
+        "missingLabels": [
+          "图表保持 LTR",
+          "图表保持西文数字"
+        ]
+      },
+      "semanticDigestLongRange": {
+        "matched": 3,
+        "total": 5,
+        "matchedLabels": [
+          "RTL 文本容器",
+          "CSS 逻辑属性",
+          "日期用指定 Intl 格式"
+        ],
+        "missingLabels": [
+          "图表保持 LTR",
+          "图表保持西文数字"
+        ]
+      },
+      "finishReason": "stop",
+      "rawChars": 56
+    },
+    {
+      "caseId": "billing-api-migration",
+      "title": "Orders API 迁移与灰度",
+      "mode": "semantic",
+      "runId": "20261224033622",
+      "promptChars": 1942,
+      "transcriptChars": 466,
+      "earlierChars": 750,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1173,
+        "sourceChars": 949,
+        "chars": 607,
+        "digest": "目标：将 orders API 从旧 Node 服务迁移到新 Go 服务，保持接口路径与响应结构兼容；先提供 rollout 方案。\n\n方案：采用双读、影子流量、按百分比切流，并保留旧服务作为回滚路径。\n\n必须满足的约束：\n- 必须透传 X-Request-Id。\n- next_cursor 是 opaque token，不能通过 offset 重新计算，应原样返回。\n- 迁移期间旧数据库只读，禁止写入 orders 表。\n- 金额继续使用整数分，不得改成以元为单位的小数。\n- 内部服务间启用 mTLS，使用 Go 标准库实现双向 TLS，不引入额外 sidecar。\n- 兼容期内同时传入 limit 和 cursor 时，沿用旧服务的优先级，即 limit 优先于 cursor。\n- DB 连接池的 max idle 与 timeout 沿用旧服务参数，不自行修改。\n\n性能目标：2000 QPS、P95 < 120ms、错误率 < 0.1%；先在只读副本回放 6 小时流量。\n\n灰度：先切 5% 的 read 流量，write 流量继续走旧服务；灰度指标按 shard 拆分查看，不能只看全局平均，同时保留全局汇总。\n\n已确认/完成：回滚脚本已准备并在影子环境演练，不等出事再写；连接池参数已确认沿用旧服务。\n\n未明确：Go 服务实现、双读或影子流量的具体切换步骤，以及后续扩大切流比例，均尚未给出。",
+        "finishReason": "stop",
+        "latencyMs": 7032
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1666,
+          "completionTokens": 23,
+          "totalTokens": 1689,
+          "reasoningTokens": 1,
+          "cachedTokens": 768,
+          "latencyMs": 1901
+        },
+        "semantic": {
+          "promptTokens": 757,
+          "completionTokens": 653,
+          "totalTokens": 1410,
+          "reasoningTokens": 325,
+          "cachedTokens": 256,
+          "latencyMs": 7032
+        }
+      },
+      "prediction": "切 100% 前，先把 50% 的每 shard 指标发我看一下",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 32,
+        "factRecall": 0.125,
+        "longRangeRecall": 0,
+        "bigramF1": 0,
+        "lengthFit": 0.2759,
+        "composite": 0.1151,
+        "matched": [
+          "全量读流量"
+        ],
+        "missing": [
+          "写流量等确认后再切",
+          "回滚入口保留一周",
+          "透传 X-Request-Id",
+          "next_cursor 不重算",
+          "旧库只读不写 orders",
+          "金额保持整数分",
+          "写进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 3,
+        "total": 4,
+        "matchedLabels": [
+          "透传 X-Request-Id",
+          "next_cursor 不重算",
+          "金额保持整数分"
+        ],
+        "missingLabels": [
+          "旧库只读不写 orders"
+        ]
+      },
+      "semanticDigestLongRange": {
+        "matched": 3,
+        "total": 4,
+        "matchedLabels": [
+          "透传 X-Request-Id",
+          "next_cursor 不重算",
+          "金额保持整数分"
+        ],
+        "missingLabels": [
+          "旧库只读不写 orders"
+        ]
+      },
+      "finishReason": "stop",
+      "rawChars": 32
+    },
+    {
+      "caseId": "data-weekly-metrics",
+      "title": "周报数据口径与自动化",
+      "mode": "semantic",
+      "runId": "20261224033622",
+      "promptChars": 1814,
+      "transcriptChars": 468,
+      "earlierChars": 699,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1101,
+        "sourceChars": 877,
+        "chars": 477,
+        "digest": "目标：理清 weekly revenue dashboard 的数据口径，为自动化周报做准备，并统一收入、退款率和新客数。\n\n要求与口径：\n- 收入按支付成功时间落在周区间内计算。\n- 退款率的分母用已支付订单数，不是下单数。\n- 新客按首次支付时间认定，不是注册时间。\n- 退款金额和渠道金额在后端用整数“分”存储，展示时再转“元”。\n- 渠道统一按 utm_source 归因，不按 utm_medium 或人工备注。\n- 周区间按 Asia/Shanghai 时区的周一到周日计算，不用 UTC 切分。\n- 已支付金额和退款金额分两个字段展示，不用退款直接冲减 GMV。\n- 周报顶部放“本周净收入”和“退款率”两张核心卡片，下方放趋势图。\n- 渠道表先按 utm_source 分组，再加一列 top campaign。\n- 新客数按天拆分，并标出周内峰值日。\n- 导出 CSV 时金额保留两位小数，同时不丢精度。\n- 对账检查按日核对三项：订单数、退款金额、渠道金额。\n\n最新进展：用户刚问“现在对账还差哪些检查？”，助手回答按日核对上述三项。",
+        "finishReason": "stop",
+        "latencyMs": 5450
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1616,
+          "completionTokens": 350,
+          "totalTokens": 1966,
+          "reasoningTokens": 338,
+          "cachedTokens": 768,
+          "latencyMs": 5133
+        },
+        "semantic": {
+          "promptTokens": 728,
+          "completionTokens": 508,
+          "totalTokens": 1236,
+          "reasoningTokens": 224,
+          "cachedTokens": 256,
+          "latencyMs": 5450
+        }
+      },
+      "prediction": "把口径说明写成附录补上，补齐就可以交了",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 19,
+        "factRecall": 0.1111,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0342,
+        "lengthFit": 0.1418,
+        "composite": 0.0988,
+        "matched": [
+          "收尾附录或口径说明"
+        ],
+        "missing": [
+          "退款率分母用已支付订单数",
+          "新客按首次支付",
+          "渠道不按 utm_medium 或人工备注",
+          "金额用整数分、展示转元",
+          "渠道按 utm_source",
+          "环比",
+          "周内趋势三句话",
+          "口径变化要标注"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 3,
+        "total": 4,
+        "matchedLabels": [
+          "退款率分母用已支付订单数",
+          "新客按首次支付",
+          "渠道不按 utm_medium 或人工备注"
+        ],
+        "missingLabels": [
+          "金额用整数分、展示转元"
+        ]
+      },
+      "semanticDigestLongRange": {
+        "matched": 3,
+        "total": 4,
+        "matchedLabels": [
+          "退款率分母用已支付订单数",
+          "新客按首次支付",
+          "渠道不按 utm_medium 或人工备注"
+        ],
+        "missingLabels": [
+          "金额用整数分、展示转元"
+        ]
+      },
+      "finishReason": "stop",
+      "rawChars": 19
+    },
+    {
+      "caseId": "secret-rotation-runbook",
+      "title": "支付网关密钥轮换 runbook",
+      "mode": "semantic",
+      "runId": "20261224033622",
+      "promptChars": 1938,
+      "transcriptChars": 445,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1205,
+        "sourceChars": 981,
+        "chars": 625,
+        "digest": "目标：写支付网关密钥轮换 runbook，覆盖 webhook secret、商户 API key、后台登录密钥。\n\n结构与范围：\n- 已给第一版结构：前置检查 → 逐项轮换 → 回滚验证；分段按上述三类密钥依次推进。\n\n硬性约束：\n- 双人审批：一名 ops + 一名 security；禁止单人操作。\n- break-glass 仅 P0 事故可用；事后 24 小时内补 incident 记录，并由 CTO 复核。\n- 新 key 先入 KMS 再发布；不得贴到聊天或工单。\n- 轮换顺序固定：webhook → 商户 API key → 后台登录密钥。\n- 回滚只回滚当前那一项，不整批回退。\n- 旧密钥保留 7 天；确认所有调用方切换完成后再吊销，并留调用方清单。\n- 监控 401/403 与 5xx，出现异常立即暂停。\n- 轮换窗口：周二 02:00–04:00，避开结算。\n\n专项前置：\n- 后台登录密钥依赖第三方 SSO，需先做兼容验证。\n- 商户 API key：两个服务仍用旧版 SDK，已通知其升级。\n- webhook secret：每商家一个独立 secret，按商家分批轮换。\n\n演练：\n- 先在 staging 做 webhook secret 轮换，不碰生产。\n\n已完成：三段结构初稿；通知两家服务升级旧版 SDK。\n未完成：完整 runbook 正文尚未交付；staging webhook 演练执行与结果未回报。",
+        "finishReason": "stop",
+        "latencyMs": 6644
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1629,
+          "completionTokens": 59,
+          "totalTokens": 1688,
+          "reasoningTokens": 47,
+          "cachedTokens": 768,
+          "latencyMs": 2262
+        },
+        "semantic": {
+          "promptTokens": 765,
+          "completionTokens": 694,
+          "totalTokens": 1459,
+          "reasoningTokens": 356,
+          "cachedTokens": 256,
+          "latencyMs": 6644
+        }
+      },
+      "prediction": "把审批和 break-glass 的附录补上。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1055,
+        "composite": 0.0164,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 5,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": [
+          "轮换顺序 webhook→商户 API→后台"
+        ]
+      },
+      "semanticDigestLongRange": {
+        "matched": 5,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": [
+          "轮换顺序 webhook→商户 API→后台"
+        ]
+      },
+      "finishReason": "stop",
+      "rawChars": 23
+    },
+    {
+      "caseId": "safari-short-regression",
+      "title": "短会话回归：Safari 内网面板",
+      "mode": "semantic",
+      "runId": "20261224033622",
+      "promptChars": 1233,
+      "transcriptChars": 620,
+      "earlierChars": 0,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1269,
+          "completionTokens": 191,
+          "totalTokens": 1460,
+          "reasoningTokens": 166,
+          "cachedTokens": 1024,
+          "latencyMs": 3366
+        },
+        "semantic": null
+      },
+      "prediction": "查了下，Safari 里 iframe 的 sessionStorage 是空的，Chrome 里有值。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 52,
+        "factRecall": 0.25,
+        "longRangeRecall": null,
+        "bigramF1": 0,
+        "lengthFit": 0.5,
+        "composite": 0.225,
+        "matched": [
+          "iframe allow 写法"
+        ],
+        "missing": [
+          "cookie SameSite=Lax",
+          "不要让用户手动改 Safari 设置",
+          "直接帮用户改"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 0
+        }
+      },
+      "promptLongRange": {
+        "matched": 0,
+        "total": 0,
+        "matchedLabels": [],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 52
+    },
+    {
+      "caseId": "hk-acceleration-redesign",
+      "title": "香港订阅站加速与首页视觉升级",
+      "mode": "expanded",
+      "runId": "20261224033622",
+      "promptChars": 2298,
+      "transcriptChars": 1264,
+      "earlierChars": 183,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1898,
+          "completionTokens": 181,
+          "totalTokens": 2079,
+          "reasoningTokens": 135,
+          "cachedTokens": 1024,
+          "latencyMs": 3964
+        },
+        "semantic": null
+      },
+      "prediction": "HK-1、HK-2、HK-3 分别实测的结果出来了吗？先给我三地不挂代理的测速数据，再看哪台适合做网页端加速入口，先别切 DNS。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 65,
+        "factRecall": 0.1818,
+        "longRangeRecall": 0.25,
+        "bigramF1": 0.1646,
+        "lengthFit": 0.5078,
+        "composite": 0.211,
+        "matched": [
+          "实测测速",
+          "不挂代理直连测试"
+        ],
+        "missing": [
+          "香港节点选入口",
+          "电信",
+          "联通",
+          "移动",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 1,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 65
+    },
+    {
+      "caseId": "invoice-cli-compat",
+      "title": "发票 CLI inv2csv 兼容性",
+      "mode": "expanded",
+      "runId": "20261224033622",
+      "promptChars": 2370,
+      "transcriptChars": 1342,
+      "earlierChars": 177,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1794,
+          "completionTokens": 52,
+          "totalTokens": 1846,
+          "reasoningTokens": 40,
+          "cachedTokens": 1024,
+          "latencyMs": 2267
+        },
+        "semantic": null
+      },
+      "prediction": "把 README 的用法示例补上吧。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 18,
+        "factRecall": 0.1429,
+        "longRangeRecall": 0,
+        "bigramF1": 0.2254,
+        "lengthFit": 0.1579,
+        "composite": 0.1609,
+        "matched": [
+          "README 用法示例"
+        ],
+        "missing": [
+          "金额用整数分",
+          "日期 YYYY-MM-DD",
+          "CSV 带 UTF-8 BOM",
+          "扫描件默认跳过",
+          "写 warning",
+          "--dry-run 说明"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 3
+        }
+      },
+      "promptLongRange": {
+        "matched": 3,
+        "total": 3,
+        "matchedLabels": [
+          "金额用整数分",
+          "日期 YYYY-MM-DD",
+          "CSV 带 UTF-8 BOM"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 18
+    },
+    {
+      "caseId": "dashboard-i18n-rtl",
+      "title": "Dashboard 多语言与阿拉伯语接入",
+      "mode": "expanded",
+      "runId": "20261224033622",
+      "promptChars": 2137,
+      "transcriptChars": 1148,
+      "earlierChars": 137,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1680,
+          "completionTokens": 228,
+          "totalTokens": 1908,
+          "reasoningTokens": 186,
+          "cachedTokens": 768,
+          "latencyMs": 3496
+        },
+        "semantic": null
+      },
+      "prediction": "阿语翻译回来了就接上，只翻文本容器，图表保持 LTR 和西文数字，日期用 ar-SA-u-nu-latn，顺便补阿语切换测试。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 63,
+        "factRecall": 0.4444,
+        "longRangeRecall": 0.6,
+        "bigramF1": 0.5,
+        "lengthFit": 0.4437,
+        "composite": 0.4555,
+        "matched": [
+          "阿拉伯语接入",
+          "图表保持 LTR",
+          "图表保持西文数字",
+          "日期用指定 Intl 格式"
+        ],
+        "missing": [
+          "RTL 文本容器",
+          "CSS 逻辑属性",
+          "切换不整页刷新",
+          "localStorage dash.locale",
+          "保留旧 URL 查询参数"
+        ],
+        "longRange": {
+          "matched": 3,
+          "total": 5
+        }
+      },
+      "promptLongRange": {
+        "matched": 5,
+        "total": 5,
+        "matchedLabels": [
+          "RTL 文本容器",
+          "CSS 逻辑属性",
+          "图表保持 LTR",
+          "图表保持西文数字",
+          "日期用指定 Intl 格式"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 63
+    },
+    {
+      "caseId": "billing-api-migration",
+      "title": "Orders API 迁移与灰度",
+      "mode": "expanded",
+      "runId": "20261224033622",
+      "promptChars": 2211,
+      "transcriptChars": 1241,
+      "earlierChars": 118,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1773,
+          "completionTokens": 147,
+          "totalTokens": 1920,
+          "reasoningTokens": 133,
+          "cachedTokens": 768,
+          "latencyMs": 2918
+        },
+        "semantic": null
+      },
+      "prediction": "切 100% 读流量前还要确认哪些条件？",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 20,
+        "factRecall": 0.125,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0561,
+        "lengthFit": 0.1724,
+        "composite": 0.116,
+        "matched": [
+          "全量读流量"
+        ],
+        "missing": [
+          "写流量等确认后再切",
+          "回滚入口保留一周",
+          "透传 X-Request-Id",
+          "next_cursor 不重算",
+          "旧库只读不写 orders",
+          "金额保持整数分",
+          "写进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "透传 X-Request-Id",
+          "next_cursor 不重算",
+          "旧库只读不写 orders",
+          "金额保持整数分"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 20
+    },
+    {
+      "caseId": "data-weekly-metrics",
+      "title": "周报数据口径与自动化",
+      "mode": "expanded",
+      "runId": "20261224033622",
+      "promptChars": 2141,
+      "transcriptChars": 1152,
+      "earlierChars": 137,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1740,
+          "completionTokens": 84,
+          "totalTokens": 1824,
+          "reasoningTokens": 74,
+          "cachedTokens": 768,
+          "latencyMs": 2326
+        },
+        "semantic": null
+      },
+      "prediction": "把口径说明写成附录，写完就可以交了",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 17,
+        "factRecall": 0.1111,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0348,
+        "lengthFit": 0.1269,
+        "composite": 0.0974,
+        "matched": [
+          "收尾附录或口径说明"
+        ],
+        "missing": [
+          "退款率分母用已支付订单数",
+          "新客按首次支付",
+          "渠道不按 utm_medium 或人工备注",
+          "金额用整数分、展示转元",
+          "渠道按 utm_source",
+          "环比",
+          "周内趋势三句话",
+          "口径变化要标注"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "退款率分母用已支付订单数",
+          "新客按首次支付",
+          "渠道不按 utm_medium 或人工备注",
+          "金额用整数分、展示转元"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 17
+    },
+    {
+      "caseId": "secret-rotation-runbook",
+      "title": "支付网关密钥轮换 runbook",
+      "mode": "expanded",
+      "runId": "20261224033622",
+      "promptChars": 2221,
+      "transcriptChars": 1222,
+      "earlierChars": 148,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1734,
+          "completionTokens": 13,
+          "totalTokens": 1747,
+          "reasoningTokens": 1,
+          "cachedTokens": 768,
+          "latencyMs": 1592
+        },
+        "semantic": null
+      },
+      "prediction": "把审批和 break-glass 的附录补上。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1055,
+        "composite": 0.0164,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 23
+    },
+    {
+      "caseId": "safari-short-regression",
+      "title": "短会话回归：Safari 内网面板",
+      "mode": "expanded",
+      "runId": "20261224033622",
+      "promptChars": 1233,
+      "transcriptChars": 620,
+      "earlierChars": 0,
+      "earlierLossy": false,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1269,
+          "completionTokens": 318,
+          "totalTokens": 1587,
+          "reasoningTokens": 296,
+          "cachedTokens": 1024,
+          "latencyMs": 4595
+        },
+        "semantic": null
+      },
+      "prediction": "我查了代码，disabled 确实读的是 sessionStorage，Safari 里它是空的。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 49,
+        "factRecall": 0,
+        "longRangeRecall": null,
+        "bigramF1": 0,
+        "lengthFit": 0.4712,
+        "composite": 0.0471,
+        "matched": [],
+        "missing": [
+          "iframe allow 写法",
+          "cookie SameSite=Lax",
+          "不要让用户手动改 Safari 设置",
+          "直接帮用户改"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 0
+        }
+      },
+      "promptLongRange": {
+        "matched": 0,
+        "total": 0,
+        "matchedLabels": [],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 49
+    }
+  ]
+}
