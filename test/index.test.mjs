@@ -630,6 +630,29 @@ test("client settings expose prediction mode, context limits, usage stats, and o
   assert.match(client, /重置统计/);
 });
 
+test("client exposes context presets and the benchmark includes expanded-semantic", async () => {
+  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+  assert.match(
+    client,
+    /const CONTEXT_PRESETS = \{\s*standard: \{ contextMessages: 14, contextChars: 12_000 \},\s*expanded: \{ contextMessages: 30, contextChars: 30_000 \},\s*\};/,
+  );
+  assert.match(client, /function contextPresetFor\(settings\)/);
+  assert.match(client, /id: "dsh-cp-context-preset"/);
+  assert.match(client, /changeContextPreset/);
+  assert.match(client, /语义压缩可独立开启并与「扩展」组合/);
+
+  const bench = await readFile(new URL("../bench/run.mjs", import.meta.url), "utf8");
+  assert.match(
+    bench,
+    /const DEFAULT_MODES = \["baseline", "semantic", "expanded", "expanded-semantic"\];/,
+  );
+  assert.match(
+    bench,
+    /"expanded-semantic": \{\s*\.\.\.PREDICTION_DEFAULTS,\s*contextMessages: 30,\s*contextChars: 30_000,\s*semanticCompression: true,\s*\},/,
+  );
+  assert.match(bench, /semanticCalls: entries\.filter\(\(entry\) => entry\.earlierIsSemantic\)\.length/);
+});
+
 class FakeResponse extends EventEmitter {
   constructor() {
     super();

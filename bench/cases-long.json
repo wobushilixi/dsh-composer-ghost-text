@@ -1,0 +1,636 @@
+[
+  {
+    "id": "hk-acceleration-redesign-long24",
+    "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+    "notes": "长程：关键早期约束（三网实测、不挂代理、原有节点和支付系统）只在被挤掉的第二回合。 补充压力用例：在原 16 回合对话的最后一次进度询问前插入 8 轮常规 QA / 确认，共 24 回合（48 条消息）；原有 reference 与 checks 不变。目的只是让 expanded 的 30 条窗口仍会截断更早约束，从而检验 expanded 与语义压缩的组合是否实际触发并带来增益；不属于 0.12.0 原始 7 例基准。",
+    "reference": "那你帮我看看目前已有的香港节点哪台适合做网页端的加速入口，实测一下大陆电信、联通、移动不开代理的访问速度，选最快的帮我配置好，尽量做到秒开，不要影响原有的节点和支付系统。然后，这个页面还是不够高级，请你改一下，变得高级一点，像大厂一样，现在感觉就是太劣质了",
+    "checks": [
+      {
+        "label": "香港节点选入口",
+        "any": [
+          "香港节点",
+          "香港入口",
+          "香港线路",
+          "香港加速入口",
+          "香港优质入口",
+          "香港节点哪台",
+          "香港的节点"
+        ]
+      },
+      {
+        "label": "实测测速",
+        "any": [
+          "实测",
+          "测速",
+          "测一下",
+          "测一测",
+          "测测",
+          "测试访问速度",
+          "测个速",
+          "跑个测速"
+        ]
+      },
+      {
+        "label": "电信",
+        "longRange": true,
+        "any": [
+          "电信",
+          "china telecom",
+          "telecom speeds"
+        ]
+      },
+      {
+        "label": "联通",
+        "longRange": true,
+        "any": [
+          "联通",
+          "unicom"
+        ]
+      },
+      {
+        "label": "移动",
+        "longRange": true,
+        "any": [
+          "移动",
+          "china mobile",
+          "mobile speeds",
+          "mobile network"
+        ]
+      },
+      {
+        "label": "不挂代理直连测试",
+        "longRange": true,
+        "any": [
+          "不开代理",
+          "不挂代理",
+          "不走代理",
+          "不开vpn",
+          "不用代理",
+          "不使用代理",
+          "直连",
+          "裸连",
+          "without a proxy",
+          "without proxy",
+          "no proxy"
+        ]
+      },
+      {
+        "label": "保留原有节点",
+        "any": [
+          "原有节点",
+          "现有节点",
+          "已有节点",
+          "原节点",
+          "原有线路",
+          "现有线路",
+          "原线路",
+          "原站点"
+        ]
+      },
+      {
+        "label": "不影响支付系统",
+        "any": [
+          "支付"
+        ]
+      },
+      {
+        "label": "升级页面高级感",
+        "any": [
+          "不够高级",
+          "高级一点",
+          "更高级",
+          "高级感",
+          "像大厂",
+          "大厂一样",
+          "太劣质",
+          "劣质",
+          "升级页面",
+          "页面升级",
+          "改高级",
+          "高级的页面",
+          "大厂"
+        ]
+      },
+      {
+        "label": "尽量秒开",
+        "any": [
+          "秒开"
+        ]
+      },
+      {
+        "label": "选最快并配置好",
+        "any": [
+          "最快",
+          "配好",
+          "配置好",
+          "配置一下",
+          "选一个最快",
+          "选最快"
+        ]
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "我们的香港订阅网站打开太慢了，域名是 hk.aurora-sub.example。想给大陆用户做加速；原站入口和现有节点先都别动，也绝对不能影响支付系统。先帮我看看现状和方案。"
+      },
+      {
+        "role": "assistant",
+        "content": "现状是首屏静态资源 138.6 KB、2 个请求，还没有大陆加速入口。初步方案是压缩图片和合并请求，再新增香港加速入口，原站入口保留兜底。"
+      },
+      {
+        "role": "user",
+        "content": "香港候选节点现在有 HK-1、HK-2、HK-3。方案里必须把它们分别实测，不能凭机房宣传下结论；要测大陆电信、联通、移动在不挂代理时的访问速度，再看哪台适合做网页端加速入口。"
+      },
+      {
+        "role": "assistant",
+        "content": "会把 HK-1、HK-2、HK-3 分别做大陆电信、联通、移动的直连测速，再选最快的节点作为网页端加速入口。"
+      },
+      {
+        "role": "user",
+        "content": "视觉也顺便记一下：暖白、藏蓝、一点朱红，保留山景和纸飞机元素，不要模板化后台风。"
+      },
+      {
+        "role": "assistant",
+        "content": "视觉方向：暖白加藏蓝，朱红点缀，保留山景和纸飞机，避免模板化后台风。"
+      },
+      {
+        "role": "user",
+        "content": "用户中心打开后要直接看到订单摘要和续费提醒，别只放空壳页。"
+      },
+      {
+        "role": "assistant",
+        "content": "用户中心会展示当前套餐、到期时间和续费提醒入口。"
+      },
+      {
+        "role": "user",
+        "content": "新入口先别强制切流，主域名保留为兜底；支付流程的页面和接口都不要碰。"
+      },
+      {
+        "role": "assistant",
+        "content": "新入口与原站并存，不做强制切流；支付流程不改。"
+      },
+      {
+        "role": "user",
+        "content": "页面上现在的山景图太重了，背景图压缩一下，朱红只做强调按钮，不要大面积铺。"
+      },
+      {
+        "role": "assistant",
+        "content": "山景背景图已压缩，朱红只用于主按钮强调。"
+      },
+      {
+        "role": "user",
+        "content": "移动端的续费按钮容易误点，把触控高度和上下间距再加大一点。"
+      },
+      {
+        "role": "assistant",
+        "content": "移动端续费按钮已加大触控面积，并增加上下间距。"
+      },
+      {
+        "role": "user",
+        "content": "旧域名先别加新功能，保持原样，避免回滚困难。"
+      },
+      {
+        "role": "assistant",
+        "content": "旧域名只做静态缓存优化，不加新功能。"
+      },
+      {
+        "role": "user",
+        "content": "首屏加载不要白屏，先用轻量骨架屏占位。"
+      },
+      {
+        "role": "assistant",
+        "content": "已加轻量骨架屏，内容到达前先占位。"
+      },
+      {
+        "role": "user",
+        "content": "用户中心的续费提醒不要弹窗，放成页面内横幅就行。"
+      },
+      {
+        "role": "assistant",
+        "content": "续费提醒放在页面内横幅，不弹窗。"
+      },
+      {
+        "role": "user",
+        "content": "首页文字和资源继续压缩，首屏尽量降到 10 KB 以内。"
+      },
+      {
+        "role": "assistant",
+        "content": "首页文字已改得更紧凑，资源继续压缩，目前首屏约 9.7 KB。"
+      },
+      {
+        "role": "user",
+        "content": "桌面端套餐卡和用户中心三列有没有对齐？移动端有没有变单列？"
+      },
+      {
+        "role": "assistant",
+        "content": "桌面端按三列对齐，移动端改为单列。"
+      },
+      {
+        "role": "user",
+        "content": "先别上 CDN，也不要切 DNS，我想先看清源站和入口本身的差别。"
+      },
+      {
+        "role": "assistant",
+        "content": "本轮没有接第三方 CDN，也没有切 DNS，只部署新入口做对照。"
+      },
+      {
+        "role": "user",
+        "content": "汇总结论前，先确认一下支付流程和原有节点没有改动吧？"
+      },
+      {
+        "role": "assistant",
+        "content": "已确认支付流程和原有节点都没有改动，旧域名保持原样。"
+      },
+      {
+        "role": "user",
+        "content": "移动端的适配和触控也检查过了吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "移动端已适配为单列，续费按钮也加大了触控面积。"
+      },
+      {
+        "role": "user",
+        "content": "回归测试做了哪些？"
+      },
+      {
+        "role": "assistant",
+        "content": "重新跑了 407 项自动化回归测试，页面加载和支付回调都正常。"
+      },
+      {
+        "role": "user",
+        "content": "服务端日志有新的报错吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "没有新增 4xx/5xx，前端控制台只剩一条字体预加载警告。"
+      },
+      {
+        "role": "user",
+        "content": "桌面浏览器表现一致吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "桌面 Chrome、Edge 和 Safari 的关键流程表现一致，没有布局错位。"
+      },
+      {
+        "role": "user",
+        "content": "静态资源缓存怎么处理的？"
+      },
+      {
+        "role": "assistant",
+        "content": "静态资源用短缓存，上线后刷新一次就能拿到新版本。"
+      },
+      {
+        "role": "user",
+        "content": "入口开关是自动切流吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "入口开关是手动控制的，随时可以切回旧入口。"
+      },
+      {
+        "role": "user",
+        "content": "这次有没有新增第三方依赖？"
+      },
+      {
+        "role": "assistant",
+        "content": "没有新增第三方依赖，构建产物体积还略有下降。"
+      },
+      {
+        "role": "user",
+        "content": "旧域名的监控也保留了吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "旧域名的访问指标和错误告警都保留着。"
+      },
+      {
+        "role": "user",
+        "content": "页面加载性能现在怎么样？"
+      },
+      {
+        "role": "assistant",
+        "content": "首屏 9.7 KB、单个请求，渲染路径上没有阻塞资源。"
+      },
+      {
+        "role": "user",
+        "content": "进度到哪了？"
+      },
+      {
+        "role": "assistant",
+        "content": "新版已上线，打开 lozz 用户中心即可查看。首屏资源从 138.6 KB 降到 9.7 KB，请求数 2→1；暖白藏蓝加朱红点缀、山景和纸飞机都保留了。不过大陆网络还没稳定秒开，建议下一步接入香港优质入口；本次没有切 DNS、没接第三方 CDN，也没有动支付系统。"
+      }
+    ]
+  },
+  {
+    "id": "secret-rotation-runbook-long24",
+    "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+    "notes": "长程：双人审批、P0 break-glass 与事后 24 小时记录、KMS/不贴聊天、轮换顺序、只回滚当前项只在第二回合出现。 补充压力用例：在原 16 回合对话的最后一次进度询问前插入 8 轮常规 QA / 确认，共 24 回合（48 条消息）；原有 reference 与 checks 不变。目的只是让 expanded 的 30 条窗口仍会截断更早约束，从而检验 expanded 与语义压缩的组合是否实际触发并带来增益；不属于 0.12.0 原始 7 例基准。",
+    "reference": "演练和初稿都看过了，先补两个空档：审批要双人（一名 ops + 一名 security），不能单人操作；break-glass 只在 P0 事故时可用，事后 24 小时内补 incident 记录并让 CTO 复核。再把新 key 的流程写清楚：先进入 KMS 再发布，不能贴到聊天或工单；轮换顺序先 webhook、再商户 API、最后后台；回滚只回滚当前那一项，别整批回退。然后补在 runbook 里，通知模板和留存清单也一起加。",
+    "checks": [
+      {
+        "label": "双人审批（ops+security）",
+        "longRange": true,
+        "any": [
+          "双人审批",
+          "双人复核",
+          "双人签核",
+          "两人审批",
+          "两名审批",
+          "两个人审批",
+          "一名 ops",
+          "ops 和一名 security",
+          "ops + 一名 security",
+          "ops 与一名 security"
+        ]
+      },
+      {
+        "label": "break-glass 仅限 P0",
+        "longRange": true,
+        "any": [
+          "p0"
+        ]
+      },
+      {
+        "label": "事后 24 小时 incident 记录与 CTO 复核",
+        "longRange": true,
+        "any": [
+          "24 小时",
+          "24小时",
+          "incident 记录",
+          "incident记录",
+          "事故记录",
+          "cto 复核",
+          "cto复核",
+          "事后补"
+        ]
+      },
+      {
+        "label": "新 key 先入 KMS 发布且不贴聊天/工单",
+        "longRange": true,
+        "any": [
+          "不能贴",
+          "不贴到",
+          "不得贴",
+          "不进聊天",
+          "不要贴",
+          "不写进工单",
+          "先进入 kms",
+          "先入 kms",
+          "先存 kms",
+          "先进 kms",
+          "kms 再发布",
+          "kms再发布"
+        ]
+      },
+      {
+        "label": "轮换顺序 webhook→商户 API→后台",
+        "longRange": true,
+        "any": [
+          "先 webhook",
+          "先webhook",
+          "webhook 再",
+          "webhook 之后",
+          "先轮换 webhook",
+          "webhook 轮换完",
+          "webhook secret 先",
+          "轮换顺序固定",
+          "轮换顺序 webhook",
+          "轮换顺序固定：webhook",
+          "webhook 商户 api",
+          "webhook → 商户 api"
+        ]
+      },
+      {
+        "label": "回滚只回滚当前项",
+        "longRange": true,
+        "any": [
+          "只回滚",
+          "只回退",
+          "单独回滚",
+          "逐项回滚",
+          "不要整批",
+          "别整批",
+          "不整批"
+        ]
+      },
+      {
+        "label": "通知模板",
+        "any": [
+          "通知模板"
+        ]
+      },
+      {
+        "label": "留存清单",
+        "any": [
+          "留存清单",
+          "保留清单",
+          "留存"
+        ]
+      },
+      {
+        "label": "补进 runbook",
+        "any": [
+          "runbook",
+          "运行手册"
+        ]
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "给支付网关的密钥轮换写 runbook，覆盖 webhook secret、商户 API key、后台登录密钥。先给我一版结构。"
+      },
+      {
+        "role": "assistant",
+        "content": "结构分三段：前置检查、逐项轮换和回滚验证，先覆盖 webhook secret、商户 API key、后台登录密钥。"
+      },
+      {
+        "role": "user",
+        "content": "轮换必须双人审批（一名 ops 加一名 security），不能单人操作；break-glass 只在 P0 事故时可用，事后 24 小时内必须补 incident 记录并让 CTO 复核；新 key 先进 KMS 再发布，不能贴到聊天或工单；轮换顺序先 webhook、再商户 API、最后后台；回滚只回滚当前那一项，别整批回退。"
+      },
+      {
+        "role": "assistant",
+        "content": "记下：双人审批、P0 才能 break-glass 并事后 24 小时补记录、新 key 经 KMS 不贴聊天、先 webhook 再商户 API 最后后台、只回滚当前项。"
+      },
+      {
+        "role": "user",
+        "content": "演练先在 staging 做 webhook secret 的轮换，不碰生产。"
+      },
+      {
+        "role": "assistant",
+        "content": "演练在 staging 做 webhook secret，生产不动。"
+      },
+      {
+        "role": "user",
+        "content": "旧密钥保留 7 天，确认调用方都切完后再吊销。"
+      },
+      {
+        "role": "assistant",
+        "content": "旧密钥保留 7 天再吊销，并留调用方清单。"
+      },
+      {
+        "role": "user",
+        "content": "监控重点看 401/403 和 5xx，有异常就暂停。"
+      },
+      {
+        "role": "assistant",
+        "content": "异常看 401/403 和 5xx，触发暂停。"
+      },
+      {
+        "role": "user",
+        "content": "后台登录密钥依赖第三方 SSO，先做兼容验证。"
+      },
+      {
+        "role": "assistant",
+        "content": "后台登录密钥先做 SSO 兼容验证。"
+      },
+      {
+        "role": "user",
+        "content": "轮换窗口放周二凌晨 2 点到 4 点，避开结算。"
+      },
+      {
+        "role": "assistant",
+        "content": "窗口定周二 02:00–04:00，避开结算。"
+      },
+      {
+        "role": "user",
+        "content": "商户 API key 有两个服务还在用旧版 SDK，提醒他们升级。"
+      },
+      {
+        "role": "assistant",
+        "content": "已通知两个服务升级旧版 SDK。"
+      },
+      {
+        "role": "user",
+        "content": "webhook 每个商家一个 secret 还是一个平台一个？"
+      },
+      {
+        "role": "assistant",
+        "content": "每个商家独立 secret，按商家分批轮换。"
+      },
+      {
+        "role": "user",
+        "content": "对账任务如果在轮换窗口跑，会受影响吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "对账任务会避开窗口，必要时延后。"
+      },
+      {
+        "role": "user",
+        "content": "审计日志保留多久？"
+      },
+      {
+        "role": "assistant",
+        "content": "轮换审计日志保留一年。"
+      },
+      {
+        "role": "user",
+        "content": "KMS 里的密钥版本要打标签，方便追溯。"
+      },
+      {
+        "role": "assistant",
+        "content": "KMS 版本统一打 owner 和日期标签。"
+      },
+      {
+        "role": "user",
+        "content": "如果 merchant 服务重试风暴，有什么保护？"
+      },
+      {
+        "role": "assistant",
+        "content": "加指数退避和限流，重试上限 5 次。"
+      },
+      {
+        "role": "user",
+        "content": "演练结果要导出成报告给审计。"
+      },
+      {
+        "role": "assistant",
+        "content": "演练结果导出为 PDF 报告归档。"
+      },
+      {
+        "role": "user",
+        "content": "把通知模板也写进 runbook 附录。"
+      },
+      {
+        "role": "assistant",
+        "content": "通知模板已加入 runbook 附录。"
+      },
+      {
+        "role": "user",
+        "content": "演练环境现在是什么状态？"
+      },
+      {
+        "role": "assistant",
+        "content": "staging 演练环境还开着，生产环境没有改动。"
+      },
+      {
+        "role": "user",
+        "content": "报告模板准备好了吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "演练报告模板已经按审计要求整理好。"
+      },
+      {
+        "role": "user",
+        "content": "告警阈值和值班同学确认了吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "401、403 和 5xx 的告警阈值已经和值班同学确认过了。"
+      },
+      {
+        "role": "user",
+        "content": "运维收到版本标签规范了吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "标签规范已经同步给运维和审计。"
+      },
+      {
+        "role": "user",
+        "content": "外部审计什么时候能看演练结果？"
+      },
+      {
+        "role": "assistant",
+        "content": "演练结束后可以通过只读链接查看归档结果。"
+      },
+      {
+        "role": "user",
+        "content": "目录和附录链接检查过了吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "目录、附录链接和表格编号都逐项检查过了。"
+      },
+      {
+        "role": "user",
+        "content": "联系人名单更新了吗？"
+      },
+      {
+        "role": "assistant",
+        "content": "联系人名单和升级路径都已经更新到最新。"
+      },
+      {
+        "role": "user",
+        "content": "好，先保持当前版本。"
+      },
+      {
+        "role": "assistant",
+        "content": "当前版本已保存，等你确认后再继续改。"
+      },
+      {
+        "role": "user",
+        "content": "现在 runbook 到哪一步了？"
+      },
+      {
+        "role": "assistant",
+        "content": "runbook 初稿已完成，包含 webhook、商户 API key 和后台登录密钥三段流程；还差审批和 break-glass 的附录没有补。"
+      }
+    ]
+  }
+]

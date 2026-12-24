@@ -6,14 +6,18 @@
  *   baseline  - 0.12 prompt, semanticCompression OFF (deterministic earlier brief)
  *   semantic  - 0.12 prompt, semanticCompression ON
  *   expanded  - wider context window (30 messages / 30000 chars), semantic OFF
+ *   expanded-semantic - wider context window with semanticCompression ON
  *
  * All modes use the same model and reference messages. The only intended
  * difference between "baseline" and "semantic" is the optional semantic
  * briefing of earlier turns, so this is an ablation, not a total 0.11 vs 0.12
- * comparison. The expanded mode is an upper-bound context reference.
+ * comparison. The expanded mode is an upper-bound context reference; the
+ * expanded-semantic mode tests whether semantic compression adds anything on
+ * top of the expanded window (only when an older turn is actually truncated).
  *
  * Usage:
- *   node bench/run.mjs [--modes baseline,semantic,expanded] [--case id]
+ *   node bench/run.mjs [--modes baseline,semantic,expanded,expanded-semantic] [--case id]
+ *                      [--cases-file bench/cases-long.json]
  *                      [--repeats N] [--out bench/results.json] [--dry-run]
  *
  * Runs only when an OpenCode Go credential is available for the eval account;
@@ -39,7 +43,7 @@ import {
 import { SCORE_WEIGHTS, aggregateScores, normalizeText, scorePrediction } from "./score.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_MODES = ["baseline", "semantic", "expanded"];
+const DEFAULT_MODES = ["baseline", "semantic", "expanded", "expanded-semantic"];
 const API_BASE = "https://opencode.ai/zen/go/v1";
 const MODEL = "deepseek-v4.1-flash";
 const TEMPERATURE = 0;
@@ -57,12 +61,19 @@ const MODE_SETTINGS = {
     contextChars: 30_000,
     semanticCompression: false,
   },
+  "expanded-semantic": {
+    ...PREDICTION_DEFAULTS,
+    contextMessages: 30,
+    contextChars: 30_000,
+    semanticCompression: true,
+  },
 };
 
 function parseArgs(argv) {
   const options = {
     modes: DEFAULT_MODES,
     caseId: null,
+    casesFile: path.join(HERE, "cases.json"),
     repeats: 1,
     out: path.join(HERE, "results.json"),
     dryRun: false,
@@ -72,11 +83,12 @@ function parseArgs(argv) {
     if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--modes") options.modes = String(argv[++index] ?? "").split(",").filter(Boolean);
     else if (arg === "--case") options.caseId = argv[++index];
+    else if (arg === "--cases-file") options.casesFile = path.resolve(String(argv[++index] ?? ""));
     else if (arg === "--repeats") options.repeats = Number(argv[++index]);
     else if (arg === "--out") options.out = path.resolve(argv[++index]);
     else if (arg === "--help" || arg === "-h") {
       console.log(
-        "Usage: node bench/run.mjs [--modes baseline,semantic,expanded] [--case id] [--repeats N] [--out file] [--dry-run]",
+        "Usage: node bench/run.mjs [--modes baseline,semantic,expanded,expanded-semantic] [--case id] [--cases-file file] [--repeats N] [--out file] [--dry-run]",
       );
       process.exit(0);
     } else {
@@ -262,6 +274,7 @@ function summarize(results, mode) {
   return {
     mode,
     cases: entries.length,
+    semanticCalls: entries.filter((entry) => entry.earlierIsSemantic).length,
     aggregate: aggregateScores(entries),
     longCasesAggregate: aggregateScores(longEntries),
     usage: summarizeUsage(entries),
@@ -365,7 +378,8 @@ async function runOne({ client, caseDef, mode, runId }) {
 
 function printSummary(summaries) {
   const header = [
-    "mode".padEnd(10),
+    "mode".padEnd(17),
+    "sem".padStart(4),
     "cases".padStart(5),
     "valid".padStart(5),
     "facts".padStart(7),
@@ -383,7 +397,8 @@ function printSummary(summaries) {
     const a = item.aggregate;
     console.log(
       [
-        item.mode.padEnd(10),
+        item.mode.padEnd(17),
+        String(item.semanticCalls).padStart(4),
         String(item.cases).padStart(5),
         String(a.valid).padStart(5),
         a.factRecall.toFixed(3).padStart(7),
@@ -402,7 +417,7 @@ function printSummary(summaries) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const cases = JSON.parse(fs.readFileSync(path.join(HERE, "cases.json"), "utf8"));
+  const cases = JSON.parse(fs.readFileSync(options.casesFile, "utf8"));
   const selected = options.caseId ? cases.filter((item) => item.id === options.caseId) : cases;
   if (selected.length === 0) throw new Error(`No case matched: ${options.caseId}`);
   const packageInfo = JSON.parse(fs.readFileSync(path.join(HERE, "..", "package.json"), "utf8"));
@@ -462,12 +477,14 @@ async function main() {
       temperature: TEMPERATURE,
       maxTokens: MAX_TOKENS,
       maxSuggestionChars: MAX_SUGGESTION_CHARS,
+      casesFile: path.relative(path.join(HERE, ".."), options.casesFile).replaceAll("\\", "/"),
       modes: options.modes,
       repeats: options.repeats,
       modeDescriptions: {
         baseline: "0.12 prompt, semanticCompression=false (deterministic earlier briefing; last 14 messages)",
         semantic: "0.12 prompt, semanticCompression=true (semantic briefing only when deterministic earlier turns are lossy)",
         expanded: "0.12 prompt, semanticCompression=false, contextMessages=30, contextChars=30000 (expanded context reference)",
+        "expanded-semantic": "0.12 prompt, semanticCompression=true, contextMessages=30, contextChars=30000 (semantic compression on top of expanded; only runs if earlier turns are still lossy)",
       },
       scoreWeights: SCORE_WEIGHTS,
       caveats: [
@@ -476,6 +493,7 @@ async function main() {
         `Averaged over ${options.repeats} run(s) at temperature 0 per case and mode; small samples and model nondeterminism mean differences of a few points are not statistically robust.`,
         "Direct OpenCode Go HTTP API is used for repeatability; production uses DSH's provider call controls and may differ in latency.",
         "Baseline vs semantic isolates semanticCompression; both share the 0.12 prompt.",
+        "Expanded-semantic isolates semanticCompression on top of the expanded window; on 16-turn cases the expanded tail leaves only one earlier turn, so semantic compression is normally not triggered there.",
       ],
     },
     summaries,

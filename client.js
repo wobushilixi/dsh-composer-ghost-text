@@ -68,6 +68,12 @@ window.__ModuleLoader__.load({
         "关闭后不会为预测调用任何模型，只在你输入时从本会话历史中匹配补全。":
           "关闭后不会为预测调用任何模型，只在你输入时从本会话历史中匹配补全。",
         "预测上下文": "预测上下文",
+        "上下文预设": "上下文预设",
+        "标准（14 条 / 12,000 字符，默认）": "标准（14 条 / 12,000 字符，默认）",
+        "扩展（30 条 / 30,000 字符）": "扩展（30 条 / 30,000 字符）",
+        "自定义": "自定义",
+        "预设只改变上下文窗口；语义压缩可独立开启并与「扩展」组合，扩展会使用更多 token。":
+          "预设只改变上下文窗口；语义压缩可独立开启并与「扩展」组合，扩展会使用更多 token。",
         "历史消息数（2–30）": "历史消息数（2–30）",
         "上下文字符数（1000–30000）": "上下文字符数（1000–30000）",
         "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。":
@@ -174,6 +180,12 @@ window.__ModuleLoader__.load({
         "关闭后不会为预测调用任何模型，只在你输入时从本会话历史中匹配补全。":
           "When off, no model is called for predictions; typing only matches completions from this session's history.",
         "预测上下文": "Prediction context",
+        "上下文预设": "Context preset",
+        "标准（14 条 / 12,000 字符，默认）": "Standard (14 messages / 12,000 chars, default)",
+        "扩展（30 条 / 30,000 字符）": "Expanded (30 messages / 30,000 chars)",
+        "自定义": "Custom",
+        "预设只改变上下文窗口；语义压缩可独立开启并与「扩展」组合，扩展会使用更多 token。":
+          "A preset only changes the context window; semantic compression is independent and can be combined with Expanded, which uses more tokens.",
         "历史消息数（2–30）": "History messages (2–30)",
         "上下文字符数（1000–30000）": "Context characters (1000–30000)",
         "这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。":
@@ -1515,6 +1527,23 @@ window.__ModuleLoader__.load({
       );
     }
 
+    const CONTEXT_PRESETS = {
+      standard: { contextMessages: 14, contextChars: 12_000 },
+      expanded: { contextMessages: 30, contextChars: 30_000 },
+    };
+
+    function contextPresetFor(settings) {
+      for (const [name, preset] of Object.entries(CONTEXT_PRESETS)) {
+        if (
+          settings.contextMessages === preset.contextMessages &&
+          settings.contextChars === preset.contextChars
+        ) {
+          return name;
+        }
+      }
+      return "custom";
+    }
+
     function predictionOptionValue(provider, model) {
       return provider && model ? `${provider}\u0000${model}` : "";
     }
@@ -1701,6 +1730,14 @@ window.__ModuleLoader__.load({
           ...previous,
           [field]: Number.isFinite(value) ? value : 0,
         }));
+      };
+
+      const changeContextPreset = (event) => {
+        const preset = CONTEXT_PRESETS[event.target.value];
+        if (!preset) return;
+        setNotice("");
+        setError("");
+        setSettings((previous) => ({ ...previous, ...preset }));
       };
 
       const changeModel = (event) => {
@@ -1995,6 +2032,24 @@ window.__ModuleLoader__.load({
           { className: "dsh-cp-field" },
           h("div", { className: "dsh-cp-field-label" }, t("预测上下文")),
           h(
+            "label",
+            { className: "dsh-cp-number" },
+            h("span", { className: "dsh-cp-hintline" }, t("上下文预设")),
+            h(
+              "select",
+              {
+                id: "dsh-cp-context-preset",
+                className: "dsh-cp-select",
+                value: contextPresetFor(settings),
+                onChange: changeContextPreset,
+                disabled: saving,
+              },
+              h("option", { value: "standard" }, t("标准（14 条 / 12,000 字符，默认）")),
+              h("option", { value: "expanded" }, t("扩展（30 条 / 30,000 字符）")),
+              h("option", { value: "custom" }, t("自定义")),
+            ),
+          ),
+          h(
             "div",
             { className: "dsh-cp-number-row" },
             h(
@@ -2032,6 +2087,11 @@ window.__ModuleLoader__.load({
             "div",
             { className: "dsh-cp-hintline" },
             t("这两项决定每次预测最多发送多少上下文；调低更省 token，调高更贴合长对话。"),
+          ),
+          h(
+            "div",
+            { className: "dsh-cp-hintline" },
+            t("预设只改变上下文窗口；语义压缩可独立开启并与「扩展」组合，扩展会使用更多 token。"),
           ),
         ),
         h(

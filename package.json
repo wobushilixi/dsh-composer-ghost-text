@@ -1,7 +1,7 @@
 {
   "name": "dsh-composer-ghost-text",
-  "version": "0.12.0",
-  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt after a reply finishes as dim ghost text in the empty composer — from a short reply to a detailed, multi-action instruction of up to 240 characters, grounded in the recent conversation, an earlier-turn digest pairing user requests with assistant outcomes, and a length-only writing-style hint. When earlier turns exceed the deterministic digest limits, an optional extra model call semantically condenses them into a briefing before predicting (0.12.0, on by default); a reproducible 63-run benchmark is included. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent. Also includes local history-prefix completion, optional inline continuation, a compare-and-adopt prompt optimizer, Alt+G regenerate, a prediction preference, a bounded tool-activity summary, tunable context, a model-call toggle and local-only usage statistics.",
+  "version": "0.13.0",
+  "description": "Composer predictions for DeepSeek Harness: show a likely next prompt after a reply finishes as dim ghost text in the empty composer — from a short reply to a detailed, multi-action instruction of up to 240 characters, grounded in the recent conversation, an earlier-turn digest pairing user requests with assistant outcomes, and a length-only writing-style hint. When earlier turns exceed the deterministic digest limits, an optional extra model call semantically condenses them into a briefing before predicting (0.12.0, on by default). Settings offer Standard and Expanded (30 messages / 30,000 characters) context presets (0.13.0); Expanded can be combined with semantic compression, and a reproducible offline benchmark plus a 24-turn long-conversation stress set quantifies the trade-offs. Press Tab to fill the draft, or ArrowRight to take one word; nothing is sent. Also includes local history-prefix completion, optional inline continuation, a compare-and-adopt prompt optimizer, Alt+G regenerate, a prediction preference, a bounded tool-activity summary, tunable context, a model-call toggle and local-only usage statistics.",
   "type": "module",
   "engines": {
     "dsh": "^0.3.0-rc.4"
@@ -65,6 +65,7 @@
     "long-prediction",
     "multi-line",
     "semantic-compression",
+    "context-preset",
     "benchmark"
   ],
   "scripts": {

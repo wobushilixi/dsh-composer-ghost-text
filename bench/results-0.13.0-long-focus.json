@@ -1,0 +1,1778 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-24T04:52:39.502Z",
+    "startedAt": "2026-12-24T04:50:55.772Z",
+    "pluginVersion": "0.13.0",
+    "model": "deepseek-v4.1-flash",
+    "endpoint": "https://opencode.ai/zen/go/v1/chat/completions",
+    "temperature": 0,
+    "maxTokens": 2048,
+    "maxSuggestionChars": 240,
+    "casesFile": "bench/cases-long.json",
+    "modes": [
+      "expanded",
+      "expanded-semantic"
+    ],
+    "repeats": 5,
+    "modeDescriptions": {
+      "baseline": "0.12 prompt, semanticCompression=false (deterministic earlier briefing; last 14 messages)",
+      "semantic": "0.12 prompt, semanticCompression=true (semantic briefing only when deterministic earlier turns are lossy)",
+      "expanded": "0.12 prompt, semanticCompression=false, contextMessages=30, contextChars=30000 (expanded context reference)",
+      "expanded-semantic": "0.12 prompt, semanticCompression=true, contextMessages=30, contextChars=30000 (semantic compression on top of expanded; only runs if earlier turns are still lossy)"
+    },
+    "scoreWeights": {
+      "factRecall": 0.7,
+      "bigramF1": 0.2,
+      "lengthFit": 0.1
+    },
+    "caveats": [
+      "Small, self-authored Chinese benchmark (6 long + 1 short); not a held-out or third-party evaluation.",
+      "Rule/synonym-based fact recall with bigram overlap; a human judge or LLM judge is not used.",
+      "Averaged over 5 run(s) at temperature 0 per case and mode; small samples and model nondeterminism mean differences of a few points are not statistically robust.",
+      "Direct OpenCode Go HTTP API is used for repeatability; production uses DSH's provider call controls and may differ in latency.",
+      "Baseline vs semantic isolates semanticCompression; both share the 0.12 prompt.",
+      "Expanded-semantic isolates semanticCompression on top of the expanded window; on 16-turn cases the expanded tail leaves only one earlier turn, so semantic compression is normally not triggered there."
+    ]
+  },
+  "summaries": [
+    {
+      "mode": "expanded",
+      "cases": 10,
+      "semanticCalls": 0,
+      "aggregate": {
+        "cases": 10,
+        "valid": 10,
+        "complete": 0,
+        "avgChars": 30,
+        "factRecall": 0.0545,
+        "longRangeRecall": 0,
+        "longRangeMatched": 0,
+        "longRangeTotal": 50,
+        "bigramF1": 0.0408,
+        "lengthFit": 0.181,
+        "composite": 0.0645,
+        "overLimit": 0
+      },
+      "longCasesAggregate": {
+        "cases": 10,
+        "valid": 10,
+        "complete": 0,
+        "avgChars": 30,
+        "factRecall": 0.0545,
+        "longRangeRecall": 0,
+        "longRangeMatched": 0,
+        "longRangeTotal": 50,
+        "bigramF1": 0.0408,
+        "lengthFit": 0.181,
+        "composite": 0.0645,
+        "overLimit": 0
+      },
+      "usage": {
+        "requests": 10,
+        "promptTokens": 19395,
+        "completionTokens": 1989,
+        "totalTokens": 21384,
+        "reasoningTokens": 1801,
+        "cachedTokens": 12544,
+        "latencyMs": 30330,
+        "averageCaseLatencyMs": 3033
+      }
+    },
+    {
+      "mode": "expanded-semantic",
+      "cases": 10,
+      "semanticCalls": 10,
+      "aggregate": {
+        "cases": 10,
+        "valid": 10,
+        "complete": 0,
+        "avgChars": 36,
+        "factRecall": 0.2424,
+        "longRangeRecall": 0.38,
+        "longRangeMatched": 19,
+        "longRangeTotal": 50,
+        "bigramF1": 0.0822,
+        "lengthFit": 0.2375,
+        "composite": 0.2099,
+        "overLimit": 0
+      },
+      "longCasesAggregate": {
+        "cases": 10,
+        "valid": 10,
+        "complete": 0,
+        "avgChars": 36,
+        "factRecall": 0.2424,
+        "longRangeRecall": 0.38,
+        "longRangeMatched": 19,
+        "longRangeTotal": 50,
+        "bigramF1": 0.0822,
+        "lengthFit": 0.2375,
+        "composite": 0.2099,
+        "overLimit": 0
+      },
+      "usage": {
+        "requests": 20,
+        "promptTokens": 27051,
+        "completionTokens": 6238,
+        "totalTokens": 33289,
+        "reasoningTokens": 2525,
+        "cachedTokens": 11264,
+        "latencyMs": 73375,
+        "averageCaseLatencyMs": 7338
+      }
+    }
+  ],
+  "results": [
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r1",
+      "promptChars": 2658,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 2062,
+          "completionTokens": 299,
+          "totalTokens": 2361,
+          "reasoningTokens": 280,
+          "cachedTokens": 2048,
+          "latencyMs": 3948
+        },
+        "semantic": null
+      },
+      "prediction": "先不接香港入口，把源站和新入口的对比数据给我看一下。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 26,
+        "factRecall": 0.0909,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0606,
+        "lengthFit": 0.2031,
+        "composite": 0.0961,
+        "matched": [
+          "香港节点选入口"
+        ],
+        "missing": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 4,
+        "matchedLabels": [
+          "移动"
+        ],
+        "missingLabels": [
+          "电信",
+          "联通",
+          "不挂代理直连测试"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 26,
+      "repeat": 1
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r1",
+      "promptChars": 2428,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1817,
+          "completionTokens": 17,
+          "totalTokens": 1834,
+          "reasoningTokens": 0,
+          "cachedTokens": 1792,
+          "latencyMs": 1213
+        },
+        "semantic": null
+      },
+      "prediction": "把审批和 break-glass 的附录补上，其他先不动。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 29,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0282,
+        "lengthFit": 0.133,
+        "composite": 0.0189,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 6,
+        "matchedLabels": [
+          "轮换顺序 webhook→商户 API→后台"
+        ],
+        "missingLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "回滚只回滚当前项"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 29,
+      "repeat": 1
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r1",
+      "promptChars": 2392,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1142,
+        "sourceChars": 918,
+        "chars": 465,
+        "digest": "目标：为香港订阅站 hk.aurora-sub.example 加速大陆用户访问；先评估现状并给方案。\n\n现状：首屏静态资源 138.6 KB、2 个请求，尚无大陆加速入口。\n\n硬性约束：\n- 原站入口保留作兜底，节点先都别动；新入口不强制切流，与新入口并存。\n- 支付流程的页面和接口绝对不能碰。\n- 旧域名保持原样，只做静态缓存优化，不加新功能，避免回滚困难。\n- HK-1、HK-2、HK-3 必须分别实测，不凭机房宣传下结论；测大陆电信、联通、移动不挂代理的直连速度，选最快者做网页端加速入口。\n\n视觉要求：暖白+藏蓝，朱红仅用于强调主按钮、不大面积铺；保留山景与纸飞机元素，不要模板化后台风；山景背景图已压缩。\n\n功能：用户中心需直接显示当前套餐、到期时间、订单摘要及续费提醒入口，不能是空壳页。\n\n已完成/决策：山景背景图压缩；朱红仅主按钮；移动端续费按钮已加大触控高度与上下间距；旧域名仅静态缓存优化；首屏加轻量骨架屏避免白屏。\n\n未完成：HK-1/HK-2/HK-3 三网直连实测尚未给出结果，加速入口节点未选定。",
+        "finishReason": "stop",
+        "latencyMs": 3355
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1958,
+          "completionTokens": 226,
+          "totalTokens": 2184,
+          "reasoningTokens": 186,
+          "cachedTokens": 0,
+          "latencyMs": 2925
+        },
+        "semantic": {
+          "promptTokens": 812,
+          "completionTokens": 327,
+          "totalTokens": 1139,
+          "reasoningTokens": 17,
+          "cachedTokens": 768,
+          "latencyMs": 3355
+        }
+      },
+      "prediction": "那就分别测 HK-1、HK-2、HK-3 的电信、联通、移动直连速度，选最快的做网页端加速入口，先不切 DNS。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 56,
+        "factRecall": 0.4545,
+        "longRangeRecall": 1,
+        "bigramF1": 0.2177,
+        "lengthFit": 0.4375,
+        "composite": 0.4055,
+        "matched": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试",
+          "选最快并配置好"
+        ],
+        "missing": [
+          "香港节点选入口",
+          "实测测速",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开"
+        ],
+        "longRange": {
+          "matched": 4,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 56,
+      "repeat": 1
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r1",
+      "promptChars": 2400,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1205,
+        "sourceChars": 981,
+        "chars": 656,
+        "digest": "Goal: 给支付网关密钥轮换写 runbook，覆盖 webhook secret、商户 API key、后台登录密钥。用户先要了结构。\n\nStructure: 三段 — 前置检查、逐项轮换、回滚验证。\n\nRequirements/constraints（用户逐条给出）:\n- 轮换必须双人审批（一名 ops + 一名 security），禁止单人操作。\n- break-glass 仅 P0 事故可用；事后 24 小时内补 incident 记录，CTO 复核。\n- 新 key 先进 KMS 再发布，不得贴到聊天或工单。\n- 顺序固定：先 webhook secret，再商户 API key，最后后台登录密钥。\n- 回滚只回滚当前那一项，不整批回退。\n- 旧密钥保留 7 天，确认调用方都切完后再吊销，并留调用方清单。\n- 监控看 401/403 和 5xx，有异常就暂停。\n- 后台登录密钥依赖第三方 SSO，先做兼容验证。\n- 轮换窗口：周二凌晨 02:00–04:00，避开结算。\n- 演练先在 staging 做 webhook secret 轮换，不碰生产。\n- 商户 API key：有两个服务仍用旧版 SDK，已提醒升级。\n- 粒度：每个商家独立 secret，按商家分批轮换。\n\nDone: 仅确认记录各项约束与结构；未见正式 runbook 正文交付。\nOpen: runbook 正文尚未写出；staging webhook 演练、SSO 兼容验证、SDK 升级与调用方清单均未执行。",
+        "finishReason": "stop",
+        "latencyMs": 3260
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1850,
+          "completionTokens": 91,
+          "totalTokens": 1941,
+          "reasoningTokens": 59,
+          "cachedTokens": 768,
+          "latencyMs": 2691
+        },
+        "semantic": {
+          "promptTokens": 765,
+          "completionTokens": 349,
+          "totalTokens": 1114,
+          "reasoningTokens": 0,
+          "cachedTokens": 512,
+          "latencyMs": 3260
+        }
+      },
+      "prediction": "把审批和 break-glass 的附录补上，按双人审批和 P0 才可用、24 小时内补记录的要求写。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 51,
+        "factRecall": 0.3333,
+        "longRangeRecall": 0.5,
+        "bigramF1": 0.1154,
+        "lengthFit": 0.2339,
+        "composite": 0.2798,
+        "matched": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核"
+        ],
+        "missing": [
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 3,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 51,
+      "repeat": 1
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r2",
+      "promptChars": 2658,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 2062,
+          "completionTokens": 235,
+          "totalTokens": 2297,
+          "reasoningTokens": 217,
+          "cachedTokens": 0,
+          "latencyMs": 3748
+        },
+        "semantic": null
+      },
+      "prediction": "先别接香港入口，把源站和新入口的对比数据整理给我。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 25,
+        "factRecall": 0.0909,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0305,
+        "lengthFit": 0.1953,
+        "composite": 0.0893,
+        "matched": [
+          "香港节点选入口"
+        ],
+        "missing": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 4,
+        "matchedLabels": [
+          "移动"
+        ],
+        "missingLabels": [
+          "电信",
+          "联通",
+          "不挂代理直连测试"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 25,
+      "repeat": 2
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r2",
+      "promptChars": 2428,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1817,
+          "completionTokens": 112,
+          "totalTokens": 1929,
+          "reasoningTokens": 101,
+          "cachedTokens": 768,
+          "latencyMs": 2400
+        },
+        "semantic": null
+      },
+      "prediction": "把审批和 break-glass 的附录补上",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 22,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1009,
+        "composite": 0.0159,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 6,
+        "matchedLabels": [
+          "轮换顺序 webhook→商户 API→后台"
+        ],
+        "missingLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "回滚只回滚当前项"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 22,
+      "repeat": 2
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r2",
+      "promptChars": 2517,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1142,
+        "sourceChars": 918,
+        "chars": 590,
+        "digest": "Goal: 加速香港订阅站 hk.aurora-sub.example 的大陆访问；新增香港加速入口。\n\nConstraints (hard):\n- 原站入口、现有节点都不动；主域名保留兜底；不强制切流。\n- 支付流程的页面和接口绝对不能碰。\n- HK-1、HK-2、HK-3 必须分别实测，不能凭机房宣传下结论；测大陆电信、联通、移动不挂代理的访问速度，再选最快者做网页端加速入口。\n- 旧域名保持原样不加新功能（仅静态缓存优化），避免回滚困难。\n\nOther requirements:\n- 用户中心进来直接看到订单摘要和续费提醒（当前套餐、到期时间、续费入口），不是空壳页。\n- 视觉：暖白、藏蓝，朱红仅作主按钮强调，不大面积铺；保留山景和纸飞机元素；不要模板化后台风。\n- 山景背景图压缩减重。\n- 移动端续费按钮加大触控高度和上下间距，防误点。\n- 首屏不白屏，用轻量骨架屏占位。\n\nBaseline measured: 首屏静态资源 138.6 KB、2 个请求；尚无大陆加速入口。\n\nDone: 方案含压缩图片+合并请求+新增香港加速入口（原站兜底）；背景图已压缩；朱红仅用于主按钮；骨架屏已加；移动端续费按钮触控面积和间距已加大。\n\nOpen: HK-1/HK-2/HK-3 三网直连测速及选定；新入口上线（不切流）；用户中心订单与续费提醒页面；支付相关一律未改。",
+        "finishReason": "stop",
+        "latencyMs": 7698
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 2015,
+          "completionTokens": 187,
+          "totalTokens": 2202,
+          "reasoningTokens": 152,
+          "cachedTokens": 768,
+          "latencyMs": 3405
+        },
+        "semantic": {
+          "promptTokens": 812,
+          "completionTokens": 725,
+          "totalTokens": 1537,
+          "reasoningTokens": 356,
+          "cachedTokens": 0,
+          "latencyMs": 7698
+        }
+      },
+      "prediction": "先把 HK-1、HK-2、HK-3 分别实测电信、联通、移动直连速度，别凭宣传，测完再定入口。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 47,
+        "factRecall": 0.4545,
+        "longRangeRecall": 1,
+        "bigramF1": 0.1135,
+        "lengthFit": 0.3672,
+        "composite": 0.3776,
+        "matched": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missing": [
+          "香港节点选入口",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 4,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 47,
+      "repeat": 2
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r2",
+      "promptChars": 2402,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1205,
+        "sourceChars": 981,
+        "chars": 658,
+        "digest": "目标：为支付网关密钥轮换编写 runbook，覆盖 webhook secret、商户 API key、后台登录密钥；先给结构，再编写完整 runbook。\n\n结构：三段——前置检查、逐项轮换、回滚验证；顺序：先 webhook secret，再商户 API key，最后后台登录密钥。\n\n约束：\n- 必须双人审批，一名 ops 加一名 security；禁止单人操作。\n- break-glass 只在 P0 事故时可用；事后 24 小时内补 incident 记录，并由 CTO 复核。\n- 新 key 先存入 KMS 再发布；不得粘贴到聊天或工单中。\n- 轮换顺序：webhook secret → 商户 API key → 后台登录密钥。\n- 回滚只回滚当前这一项，禁止整批回退。\n- 演练只在 staging 上做 webhook secret 轮换，不动生产。\n- 旧密钥保留 7 天，确认所有调用方都切换完后才吊销；保留调用方清单。\n- 监控重点看 401/403 和 5xx，出现异常就暂停。\n- 后台登录密钥依赖第三方 SSO，必须先做兼容验证。\n- 轮换窗口：周二 02:00–04:00，避开结算。\n- 商户 API key：有两个服务仍在使用旧版 SDK，需要提醒它们升级。\n- webhook：每个商家使用独立 secret，按商家分批轮换。\n\n进展：已收集上述结构和全部约束；完整 runbook 尚未成稿。最新方向：webhook 改为每个商家使用独立 secret，并按商家分批轮换。",
+        "finishReason": "stop",
+        "latencyMs": 6230
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1846,
+          "completionTokens": 56,
+          "totalTokens": 1902,
+          "reasoningTokens": 44,
+          "cachedTokens": 768,
+          "latencyMs": 2562
+        },
+        "semantic": {
+          "promptTokens": 765,
+          "completionTokens": 673,
+          "totalTokens": 1438,
+          "reasoningTokens": 329,
+          "cachedTokens": 256,
+          "latencyMs": 6230
+        }
+      },
+      "prediction": "把审批和 break-glass 的附录补上。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1055,
+        "composite": 0.0164,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 23,
+      "repeat": 2
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r3",
+      "promptChars": 2658,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 2062,
+          "completionTokens": 398,
+          "totalTokens": 2460,
+          "reasoningTokens": 375,
+          "cachedTokens": 1792,
+          "latencyMs": 5120
+        },
+        "semantic": null
+      },
+      "prediction": "先不接香港入口，把这次结论汇总一下，写清支付流程和旧域名都没动。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 32,
+        "factRecall": 0.1818,
+        "longRangeRecall": 0,
+        "bigramF1": 0.058,
+        "lengthFit": 0.25,
+        "composite": 0.1639,
+        "matched": [
+          "香港节点选入口",
+          "不影响支付系统"
+        ],
+        "missing": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试",
+          "保留原有节点",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 4,
+        "matchedLabels": [
+          "移动"
+        ],
+        "missingLabels": [
+          "电信",
+          "联通",
+          "不挂代理直连测试"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 32,
+      "repeat": 3
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r3",
+      "promptChars": 2428,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1817,
+          "completionTokens": 54,
+          "totalTokens": 1871,
+          "reasoningTokens": 42,
+          "cachedTokens": 1536,
+          "latencyMs": 1895
+        },
+        "semantic": null
+      },
+      "prediction": "把审批和 break-glass 的附录补上。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1055,
+        "composite": 0.0164,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 6,
+        "matchedLabels": [
+          "轮换顺序 webhook→商户 API→后台"
+        ],
+        "missingLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "回滚只回滚当前项"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 23,
+      "repeat": 3
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r3",
+      "promptChars": 2506,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1142,
+        "sourceChars": 918,
+        "chars": 579,
+        "digest": "Goal: 加速香港订阅网站 hk.aurora-sub.example 给大陆用户，原站入口与现有节点不动，绝不影响支付系统。\n\nRequirements:\n- 方案先看现状与可行性；首屏静态资源 138.6 KB、2 个请求，无大陆加速入口。初步方案：压缩图片+合并请求，新增香港加速入口，原站入口保留兜底。\n- 候选节点 HK-1、HK-2、HK-3 必须分别实测，不能凭机房宣传下结论；测大陆电信、联通、移动不挂代理时的访问速度，选最快者作网页端加速入口。\n- 视觉：暖白、藏蓝、朱红点缀；保留山景和纸飞机元素；不要模板化后台风。\n- 用户中心打开即见订单摘要+续费提醒（当前套餐、到期时间、续费提醒入口），不能空壳页。\n- 新入口不强制切流，主域名保留为兜底；支付流程的页面和接口都不要碰。\n- 山景背景图已压缩；朱红仅用于强调按钮，不大面积铺。\n- 移动端续费按钮已加大触控高度与上下间距，减少误点。\n- 旧域名保持原样，仅做静态缓存优化，不加新功能，避免回滚困难。\n- 首屏不白屏，已加轻量骨架屏占位。\n\nDone: 现状评估、初步方案、视觉方向确认、背景图压缩、移动端续费按钮优化、旧域名静态缓存优化、骨架屏。\n\nOpen: HK-1/HK-2/HK-3 三家运营商直连实测尚未出数据；加速节点选型未定；用户中心订单摘要/续费提醒页面未落地。",
+        "finishReason": "stop",
+        "latencyMs": 4313
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 2022,
+          "completionTokens": 156,
+          "totalTokens": 2178,
+          "reasoningTokens": 134,
+          "cachedTokens": 768,
+          "latencyMs": 2866
+        },
+        "semantic": {
+          "promptTokens": 812,
+          "completionTokens": 377,
+          "totalTokens": 1189,
+          "reasoningTokens": 1,
+          "cachedTokens": 512,
+          "latencyMs": 4313
+        }
+      },
+      "prediction": "HK-1、HK-2、HK-3 的运营商直连实测数据出来了吗？",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 30,
+        "factRecall": 0.1818,
+        "longRangeRecall": 0.25,
+        "bigramF1": 0.0155,
+        "lengthFit": 0.2344,
+        "composite": 0.1538,
+        "matched": [
+          "实测测速",
+          "不挂代理直连测试"
+        ],
+        "missing": [
+          "香港节点选入口",
+          "电信",
+          "联通",
+          "移动",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 1,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 30,
+      "repeat": 3
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r3",
+      "promptChars": 2375,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1205,
+        "sourceChars": 981,
+        "chars": 631,
+        "digest": "Goal: 为支付网关密钥轮换编写 runbook，覆盖 webhook secret、商户 API key 后台登录密钥（后台登录密钥）。\n\nRequirements/constraints:\n- 初版结构分三段：前置检查、逐项轮换、回滚验证\n- 强制双人审批（1 名 ops + 1 名 security），禁止单人操作\n- break-glass 仅在 P0 事故时可用；事后 24 小时内补 incident 记录并由 CTO 复核\n- 新 key 先进 KMS 再发布，禁止贴到聊天或工单\n- 轮换顺序：webhook secret → 商户 API key → 后台登录密钥\n- 回滚只回滚当前项，不做整批回退\n- 后台登录密钥依赖第三方 SSO，需先做兼容验证\n- 旧密钥保留 7 天，确认调用方全部切换后再吊销，并保留调用方清单\n- 监控重点：401/403 与 5xx；出现异常即暂停\n- 轮换窗口：周二 02:00–04:00，避开结算\n- webhook secret 按每个商家独立 secret，按商家分批轮换\n\nDone/Decisions:\n- 演练仅先在 staging 做 webhook secret 轮换，不碰生产\n- 已通知 2 个仍在用旧版 SDK 的商户 API key 服务升级\n\nOpen:\n- webhook secret 每商家独立这一决定尚未纳入 runbook 结构；旧版 SDK 两个服务的升级状态未确认",
+        "finishReason": "stop",
+        "latencyMs": 3956
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1834,
+          "completionTokens": 232,
+          "totalTokens": 2066,
+          "reasoningTokens": 220,
+          "cachedTokens": 768,
+          "latencyMs": 3548
+        },
+        "semantic": {
+          "promptTokens": 765,
+          "completionTokens": 332,
+          "totalTokens": 1097,
+          "reasoningTokens": 1,
+          "cachedTokens": 512,
+          "latencyMs": 3956
+        }
+      },
+      "prediction": "把审批和 break-glass 的附录补上。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1055,
+        "composite": 0.0164,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 23,
+      "repeat": 3
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r4",
+      "promptChars": 2658,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 2062,
+          "completionTokens": 266,
+          "totalTokens": 2328,
+          "reasoningTokens": 250,
+          "cachedTokens": 2048,
+          "latencyMs": 2836
+        },
+        "semantic": null
+      },
+      "prediction": "先别接香港入口，先把字体预加载警告处理掉。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 21,
+        "factRecall": 0.0909,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0313,
+        "lengthFit": 0.1641,
+        "composite": 0.0863,
+        "matched": [
+          "香港节点选入口"
+        ],
+        "missing": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 4,
+        "matchedLabels": [
+          "移动"
+        ],
+        "missingLabels": [
+          "电信",
+          "联通",
+          "不挂代理直连测试"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 21,
+      "repeat": 4
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r4",
+      "promptChars": 2428,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1817,
+          "completionTokens": 106,
+          "totalTokens": 1923,
+          "reasoningTokens": 67,
+          "cachedTokens": 1792,
+          "latencyMs": 1567
+        },
+        "semantic": null
+      },
+      "prediction": "把审批和 break-glass 的附录补上；审批直接沿用现有的变更审批流程，break-glass 要写清楚谁有权使用、怎么留痕以及事后怎么复核。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 74,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0819,
+        "lengthFit": 0.3394,
+        "composite": 0.0503,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 6,
+        "matchedLabels": [
+          "轮换顺序 webhook→商户 API→后台"
+        ],
+        "missingLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "回滚只回滚当前项"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 74,
+      "repeat": 4
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r4",
+      "promptChars": 2518,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1142,
+        "sourceChars": 918,
+        "chars": 591,
+        "digest": "Goal: 加速香港订阅网站 hk.aurora-sub.example 的大陆访问；原站入口与现有节点均不动，支付系统绝对不能被影响。用户要的是先分析现状再给方案。\n\nConstraints:\n- 候选节点 HK-1、HK-2、HK-3 必须分别实测，不能凭机房宣传下结论；测大陆电信、联通、移动且不挂代理的访问速度，选最快的作为网页端加速入口。\n- 新入口不强制切流，主域名保留兜底，新旧并存。\n- 支付流程的页面和接口一律不碰。\n- 旧域名保持原样不加新功能，只做静态缓存优化，避免回滚困难。\n- 视觉：暖白 + 藏蓝配色，朱红仅用于强调按钮、不大面积铺；保留山景与纸飞机元素；避免模板化后台风。\n- 山景背景图要压缩减重。\n- 用户中心打开即见订单摘要与续费提醒（当前套餐、到期时间、续费入口），不能是空壳页。\n- 移动端续费按钮加大触控高度与上下间距，防误点。\n- 首屏不白屏：内容到达前用轻量骨架屏占位。\n\nDone: 现状查明——首屏静态资源 138.6 KB、2 个请求，无大陆加速入口；初步方案含图片压缩与合并请求 + 新增香港加速入口。山景背景图已压缩；骨架屏已加；移动端续费按钮已加大触控面积与间距。\n\nOpen: HK-1/HK-2/HK-3 三家运营商的直连实测尚未给出结果与节点选择；用户中心订单摘要/续费提醒尚未确认落地；旧域名仅做静态缓存优化待执行。",
+        "finishReason": "stop",
+        "latencyMs": 3772
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 2029,
+          "completionTokens": 333,
+          "totalTokens": 2362,
+          "reasoningTokens": 295,
+          "cachedTokens": 896,
+          "latencyMs": 2777
+        },
+        "semantic": {
+          "promptTokens": 812,
+          "completionTokens": 381,
+          "totalTokens": 1193,
+          "reasoningTokens": 0,
+          "cachedTokens": 768,
+          "latencyMs": 3772
+        }
+      },
+      "prediction": "先不接新入口，HK-1、HK-2、HK-3 的电信、联通、移动直连实测数据给我，按结果定最快的那个。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 50,
+        "factRecall": 0.5455,
+        "longRangeRecall": 1,
+        "bigramF1": 0.1241,
+        "lengthFit": 0.3906,
+        "composite": 0.4457,
+        "matched": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试",
+          "选最快并配置好"
+        ],
+        "missing": [
+          "香港节点选入口",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开"
+        ],
+        "longRange": {
+          "matched": 4,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 50,
+      "repeat": 4
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r4",
+      "promptChars": 2315,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1205,
+        "sourceChars": 981,
+        "chars": 571,
+        "digest": "简报：\n\n目标：为支付网关编写密钥轮换 runbook，覆盖 webhook secret、商户 API key、后台登录密钥；用户先要一版结构。\n\n已完成：已给出三段结构，即前置检查、逐项轮换、回滚验证；覆盖上述三类密钥，runbook 正文尚未撰写。\n\n约束（已逐条确认）：\n- 必须双人审批：一名 ops 和一名 security，禁止单人操作\n- break-glass 仅在 P0 事故时可用；事后 24 小时内补 incident 记录，并由 CTO 复核\n- 新 key 必须先进 KMS 再发布，禁止贴到聊天或工单\n- 轮换顺序固定：先 webhook，再商户 API key，最后后台登录\n- 回滚只回滚当前那一项，禁止整批回退\n- 演练：先在 staging 只做 webhook secret 轮换，不碰生产\n- 旧密钥保留 7 天，确认调用方全部切完后再吊销，并留调用方清单\n- 监控重点看 401/403 与 5xx，一旦异常就暂停\n- 后台登录密钥依赖第三方 SSO，需先做兼容验证\n- 轮换窗口：周二 02:00–04:00，避开结算\n- 商户 API key：有两个服务仍在使用旧版 SDK，已提醒他们升级\n- webhook：每个商家独立 secret，按商家分批轮换\n\n待办：runbook 正文尚未产出。",
+        "finishReason": "stop",
+        "latencyMs": 4536
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1825,
+          "completionTokens": 13,
+          "totalTokens": 1838,
+          "reasoningTokens": 0,
+          "cachedTokens": 896,
+          "latencyMs": 1081
+        },
+        "semantic": {
+          "promptTokens": 765,
+          "completionTokens": 679,
+          "totalTokens": 1444,
+          "reasoningTokens": 355,
+          "cachedTokens": 512,
+          "latencyMs": 4536
+        }
+      },
+      "prediction": "审批和 break-glass 的附录补上吧。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1055,
+        "composite": 0.0164,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 23,
+      "repeat": 4
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r5",
+      "promptChars": 2658,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 2062,
+          "completionTokens": 386,
+          "totalTokens": 2448,
+          "reasoningTokens": 368,
+          "cachedTokens": 0,
+          "latencyMs": 5348
+        },
+        "semantic": null
+      },
+      "prediction": "香港入口先别接，先观察几天原站和新入口的对比数据。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 25,
+        "factRecall": 0.0909,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0305,
+        "lengthFit": 0.1953,
+        "composite": 0.0893,
+        "matched": [
+          "香港节点选入口"
+        ],
+        "missing": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开",
+          "选最快并配置好"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 4,
+        "matchedLabels": [
+          "移动"
+        ],
+        "missingLabels": [
+          "电信",
+          "联通",
+          "不挂代理直连测试"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 25,
+      "repeat": 5
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded",
+      "runId": "20261224045055r5",
+      "promptChars": 2428,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": false,
+      "semantic": null,
+      "usage": {
+        "prediction": {
+          "promptTokens": 1817,
+          "completionTokens": 116,
+          "totalTokens": 1933,
+          "reasoningTokens": 101,
+          "cachedTokens": 768,
+          "latencyMs": 2255
+        },
+        "semantic": null
+      },
+      "prediction": "审批和 break-glass 的附录补上，审批先写。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 27,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0288,
+        "lengthFit": 0.1239,
+        "composite": 0.0181,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 1,
+        "total": 6,
+        "matchedLabels": [
+          "轮换顺序 webhook→商户 API→后台"
+        ],
+        "missingLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "回滚只回滚当前项"
+        ]
+      },
+      "semanticDigestLongRange": null,
+      "finishReason": "stop",
+      "rawChars": 27,
+      "repeat": 5
+    },
+    {
+      "caseId": "hk-acceleration-redesign-long24",
+      "title": "香港订阅站加速与首页视觉升级（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r5",
+      "promptChars": 3427,
+      "transcriptChars": 1059,
+      "earlierChars": 748,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1142,
+        "sourceChars": 918,
+        "chars": 1500,
+        "digest": "Goal: Speed up the Hong Kong subscription site hk.aurora-sub.example for mainland China users. Keep the original entry and existing nodes unchanged; must not affect payment.\nRequirements:\n- New HK accelerate entry coexists with the main domain as fallback; no forced traffic switching.\n- Test HK-1, HK-2, HK-3 individually; no relying on datacenter marketing claims. Measure direct (no proxy) access speed from mainland Telecom 电信, Unicom 联通, Mobile 移动; choose the fastest for the web accelerate entry.\n- Never modify payment flow pages or APIs.\n- Old domain stays as-is, no new features (only static cache optimization) to ease rollback.\n- Visuals: warm white 暖白 + navy 藏蓝, cinnabar red 朱红 accents only on primary buttons, not large areas; keep mountain scenery and paper airplane elements; avoid template-y admin-panel look.\n- User center must show order summary: current plan, expiry date, renewal reminder entry.\n- Compress heavy mountain background image; keep first-screen assets light.\n- Mobile renewal button: enlarge touch area and increase vertical spacing to avoid mis-taps.\n- First-screen: lightweight skeleton placeholder to prevent white-screen flash.\nDone/status so far:\n- Baseline: 138.6 KB first-screen static assets, 2 requests, no mainland accelerate entry.\n- Plan: compress images, merge requests, add new HK accelerate entry with original site retained as fallback.\n- Mountain background compressed; 朱红 limited to main button emphasis; mobile renewal button touch area and spacin",
+        "finishReason": "stop",
+        "latencyMs": 4617
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1977,
+          "completionTokens": 301,
+          "totalTokens": 2278,
+          "reasoningTokens": 275,
+          "cachedTokens": 768,
+          "latencyMs": 3671
+        },
+        "semantic": {
+          "promptTokens": 812,
+          "completionTokens": 380,
+          "totalTokens": 1192,
+          "reasoningTokens": 1,
+          "cachedTokens": 0,
+          "latencyMs": 4617
+        }
+      },
+      "prediction": "HK-1、HK-2、HK-3 在电信联通移动的实测速度出来了吗，哪个最快？",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 37,
+        "factRecall": 0.4545,
+        "longRangeRecall": 0.75,
+        "bigramF1": 0.1185,
+        "lengthFit": 0.2891,
+        "composite": 0.3708,
+        "matched": [
+          "实测测速",
+          "电信",
+          "联通",
+          "移动",
+          "选最快并配置好"
+        ],
+        "missing": [
+          "香港节点选入口",
+          "不挂代理直连测试",
+          "保留原有节点",
+          "不影响支付系统",
+          "升级页面高级感",
+          "尽量秒开"
+        ],
+        "longRange": {
+          "matched": 3,
+          "total": 4
+        }
+      },
+      "promptLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 4,
+        "total": 4,
+        "matchedLabels": [
+          "电信",
+          "联通",
+          "移动",
+          "不挂代理直连测试"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 37,
+      "repeat": 5
+    },
+    {
+      "caseId": "secret-rotation-runbook-long24",
+      "title": "支付网关密钥轮换 runbook（24 回合扩展）",
+      "mode": "expanded-semantic",
+      "runId": "20261224045055r5",
+      "promptChars": 2298,
+      "transcriptChars": 875,
+      "earlierChars": 701,
+      "earlierLossy": true,
+      "earlierIsSemantic": true,
+      "semantic": {
+        "promptChars": 1205,
+        "sourceChars": 981,
+        "chars": 554,
+        "digest": "目标：为支付网关密钥轮换编写 runbook，覆盖 webhook secret、商户 API key、后台登录密钥；第一版结构已提供：前置检查、逐项轮换、回滚验证。\n\n要求/约束：\n- 轮换必须双人审批（1 名 ops + 1 名 security），禁止单人操作。\n- break-glass 仅 P0 事故可用；事后 24 小时内补 incident 记录并由 CTO 复核。\n- 新 key 先入 KMS 再发布，禁止贴到聊天或工单。\n- 顺序固定：先 webhook，再商户 API，最后后台登录密钥。\n- 回滚只回滚当前那一项，不可整批回退。\n- 旧密钥保留 7 天，确认所有调用方切换完成后再吊销；需维护调用方清单。\n- 监控重点 401/403 与 5xx，出现异常即暂停。\n- 后台登录密钥依赖第三方 SSO，需先做兼容验证。\n- 轮换窗口：周二 02:00–04:00，避开结算。\n- 商户 API key：有两个服务仍用旧版 SDK，已提醒其升级。\n- 演练只在 staging 做 webhook secret 轮换，不碰生产。\n\n最新澄清：webhook 采用每商家独立 secret，按商家分批轮换。\n\n未完成：runbook 正文各段细节尚未起草；staging 演练尚未执行。",
+        "finishReason": "stop",
+        "latencyMs": 3765
+      },
+      "usage": {
+        "prediction": {
+          "promptTokens": 1810,
+          "completionTokens": 104,
+          "totalTokens": 1914,
+          "reasoningTokens": 92,
+          "cachedTokens": 768,
+          "latencyMs": 2347
+        },
+        "semantic": {
+          "promptTokens": 765,
+          "completionTokens": 316,
+          "totalTokens": 1081,
+          "reasoningTokens": 8,
+          "cachedTokens": 256,
+          "latencyMs": 3765
+        }
+      },
+      "prediction": "把审批和 break-glass 的附录补上。",
+      "error": null,
+      "score": {
+        "valid": true,
+        "empty": false,
+        "withinLimit": true,
+        "chars": 23,
+        "factRecall": 0,
+        "longRangeRecall": 0,
+        "bigramF1": 0.0292,
+        "lengthFit": 0.1055,
+        "composite": 0.0164,
+        "matched": [],
+        "missing": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项",
+          "通知模板",
+          "留存清单",
+          "补进 runbook"
+        ],
+        "longRange": {
+          "matched": 0,
+          "total": 6
+        }
+      },
+      "promptLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "semanticDigestLongRange": {
+        "matched": 6,
+        "total": 6,
+        "matchedLabels": [
+          "双人审批（ops+security）",
+          "break-glass 仅限 P0",
+          "事后 24 小时 incident 记录与 CTO 复核",
+          "新 key 先入 KMS 发布且不贴聊天/工单",
+          "轮换顺序 webhook→商户 API→后台",
+          "回滚只回滚当前项"
+        ],
+        "missingLabels": []
+      },
+      "finishReason": "stop",
+      "rawChars": 23,
+      "repeat": 5
+    }
+  ]
+}
