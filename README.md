@@ -51,7 +51,7 @@
 >
 > **0.4.0 更新**：可在 **设置 → 输入框预测** 中一键启用/关闭，或指定预测使用的模型与推理强度；默认仍跟随当前会话模型。0.4.0 重点补强稳定性：固定模型不可用时会自动回退当前会话模型，只展示正常结束的预测，模型目录单项失败不再拖垮整页，并改进了输入法、重连和重复请求的处理。
 >
-> 公开仓库：[wobushilixi/dsh-composer-ghost-text](https://github.com/wobushilixi/dsh-composer-ghost-text) · 插件市场收录：[awesome-dsh-plugin#24622](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24622)（已合并） · 0.11.x 清单更新：[awesome-dsh-plugin#25865](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/25865)
+> 公开仓库：[wobushilixi/dsh-composer-ghost-text](https://github.com/wobushilixi/dsh-composer-ghost-text) · 插件市场收录：[awesome-dsh-plugin#24622](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24622)（已合并） · 0.11.x 清单更新：[awesome-dsh-plugin#25865](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/25865) · 0.12.x 清单更新：[awesome-dsh-plugin#26044](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26044)
 
 ## 官方功能参考
 
